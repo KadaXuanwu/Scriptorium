@@ -16,6 +16,8 @@ Sets up Scriptorium for one project on this PC (README.md). Safe to run again.
    project on the command-line login, each with a number that no other project of the PC has).
 6. Runs each plugin's Setup.
 7. Lists the files it added to the project. Workers clone origin, so these must be committed and pushed: -Commit does it.
+   A checkout that is behind GitHub is not pulled for it: the commit goes on top of GitHub's branch, and the files stay
+   staged in the checkout until its next pull (tasks.ps1, Publish-SetupFiles).
 8. Makes a copy of the repo for each worker beside the main checkout, and runs each plugin's PrepareCopy in it.
 9. Makes the GitHub labels, the logon tasks, the ntfy topic and the Tailscale address of the page.
 
@@ -373,11 +375,7 @@ $added = @($added | Select-Object -Unique)
 $pending = @($added | Where-Object { $WhatIf -or (& git -C $main status --porcelain --ignored -- $_) })
 if ($pending) {
     if ($Commit) {
-        Invoke-Step "Commit and push: $($pending -join ', ')" {
-            Invoke-Native 'git' (@('-C', $main, 'add', '-f', '--') + $pending) | Out-Null
-            Invoke-Native 'git' (@('-C', $main, 'commit', '--quiet', '-m', 'Set up Scriptorium', '--') + $pending) | Out-Null
-            Invoke-Native 'git' @('-C', $main, 'push', '--quiet') | Out-Null
-        }
+        Invoke-Step "Commit and push: $($pending -join ', ')" { Publish-SetupFiles $main $pending }
     } else {
         $quoted = ($pending | ForEach-Object { "'$_'" }) -join ' '
         Write-Output "Commit and push these files before a worker runs (or run setup again with -Commit): $($pending -join ', ')"

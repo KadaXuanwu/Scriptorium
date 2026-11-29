@@ -25,6 +25,44 @@ function Invoke-Native([string] $exe, [string[]] $arguments) {
     return $output
 }
 
+# Commits $files of the main checkout and pushes them (setup.ps1, -Commit). Returns a line for the owner when the
+# checkout was behind GitHub, which it often is: the merger merges there, and git refuses a push from a checkout that
+# is behind. The commit then goes on top of GitHub's branch, from an index of its own: the push holds these files
+# alone, and nothing is pulled, so the checkout's branch and files stay as they are, the owner's own changes too. The
+# files are left staged: the next pull brings the same content, and git lets a fast-forward pass over that.
+function Publish-SetupFiles([string] $main, [string[]] $files) {
+    Invoke-Native 'git' @('-C', $main, 'fetch', '--quiet', 'origin') | Out-Null
+    $upstream = [string](Invoke-Native 'git' @('-C', $main, 'rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}') | Select-Object -Last 1)
+    $add = @('-C', $main, 'add', '-f', '--') + $files
+    if ("$(Invoke-Native 'git' @('-C', $main, 'rev-list', '--count', "HEAD..$upstream"))" -eq '0') {
+        Invoke-Native 'git' $add | Out-Null
+        Invoke-Native 'git' (@('-C', $main, 'commit', '--quiet', '-m', 'Set up Scriptorium', '--') + $files) | Out-Null
+        Invoke-Native 'git' @('-C', $main, 'push', '--quiet') | Out-Null
+        return
+    }
+    $branch = $upstream -replace '^origin/', ''
+    # A file that is not there yet: git makes the index, and stops at an empty file.
+    $index = Join-Path ([IO.Path]::GetTempPath()) "scriptorium-index-$PID"
+    Remove-Item $index -ErrorAction SilentlyContinue
+    $env:GIT_INDEX_FILE = $index
+    try {
+        Invoke-Native 'git' @('-C', $main, 'read-tree', $upstream) | Out-Null
+        Invoke-Native 'git' $add | Out-Null
+        $tree = [string](Invoke-Native 'git' @('-C', $main, 'write-tree') | Select-Object -Last 1)
+    } finally {
+        Remove-Item Env:GIT_INDEX_FILE
+        Remove-Item $index -ErrorAction SilentlyContinue
+    }
+    # The same tree as GitHub's: an earlier setup pushed these files, and the checkout has not pulled since.
+    if ($tree -ne "$(Invoke-Native 'git' @('-C', $main, 'rev-parse', "$upstream^{tree}"))") {
+        $commit = [string](Invoke-Native 'git' @('-C', $main, 'commit-tree', $tree, '-p', $upstream, '-m', 'Set up Scriptorium') | Select-Object -Last 1)
+        Invoke-Native 'git' @('-C', $main, 'push', '--quiet', 'origin', "${commit}:refs/heads/$branch") | Out-Null
+    }
+    Invoke-Native 'git' $add | Out-Null
+    return "The checkout is behind GitHub's ${branch}, so the commit went on top of that branch and nothing was pulled here. " +
+        'The files are staged in the checkout: its next pull brings their commit.'
+}
+
 # The queue's logon tasks: each runs one script with $arguments (`-File "<script>" -Project "<main>" ...`) at the owner's
 # logon, one instance each, no time limit (a ticket can take hours). On Windows a scheduled task, through a headless
 # console: with Windows Terminal as the default terminal, powershell's -WindowStyle Hidden still opens a window, and
