@@ -372,7 +372,7 @@ the ticket skill there. Left out: the project gets no ticket skill.
 `"card"`: the name of an SVG beside `plugin.json` (`card.svg`), drawn faint and greyed behind the page's cards of the
 tool's accounts. It covers the card, so its middle shows on a card of any shape. Keep it small (the page's state
 carries it) and draw no logo. The page's server reads it again when the file changes, so a new picture shows with no
-restart. Left out: a plain card.
+restart. The same picture fills the tool's tag (below), from its bottom edge. Left out: a plain card and a tag with no fill.
 
 `"color"` and `"icon"`: the look of the tool's tag on the page's cards. `color` is a hex colour of six digits
 (`#3366aa`): the tag's outline and text take it, mixed with the page's ink, so it reads in the light and the dark

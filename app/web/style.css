@@ -807,7 +807,11 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(3px); a
 /* The coding tool of a worker or an account (app.js, toolBadge): an outline, so it never reads as a project's mark. */
 .badge.tool { background: transparent; box-shadow: inset 0 0 0 1px var(--line, currentColor); }
 /* With its provider's colour (the manifest's `color`): the outline and the text take it, mixed for either theme. */
-.badge.tool[style] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tool) 55%, transparent); color: color-mix(in srgb, var(--tool) 65%, var(--ink)); }
+.badge.tool.tint { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tool) 55%, transparent); color: color-mix(in srgb, var(--tool) 65%, var(--ink)); }
+/* Filled with the picture of its provider's account cards (`card`), from the picture's bottom edge, under the name.
+   The name is nearer the ink then, so it reads on the picture. */
+.badge.tool.fill { position: relative; overflow: hidden; isolation: isolate; color: color-mix(in srgb, var(--tool, var(--muted)) 35%, var(--ink)); }
+.badge.tool.fill::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--art) center bottom / cover no-repeat; opacity: 0.55; }
 .badge.tool img { width: 12px; height: 12px; }
 /* On a card it ends the worker's status line or the account's email line, at the right. */
 .who-line { display: flex; align-items: center; gap: 8px; }

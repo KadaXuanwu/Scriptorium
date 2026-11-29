@@ -56,7 +56,7 @@ changes the same way (Accounts).
 
 **The coding tool.** Beside its name, each card names the coding tool that runs the worker's sessions: the one of its
 account ([QUEUE.md](QUEUE.md), Settings, `accounts.<name>.provider`), by the provider plugin's title without
-"Scriptorium for", in the colour and with the icon of its plugin's manifest where it has them
+"Scriptorium for", in the colour, with the icon and filled with the card picture of its plugin's manifest where it has them
 ([PLUGINS.md](PLUGINS.md), Its manifest). The account select shows the account's name and lists the accounts of every tool, in a group for
 each tool while the PC has more than one. An account of another tool changes the worker's tool: it starts again on
 that tool before its next job. The server refuses that while the worker has a run in flight. A worker keeps its

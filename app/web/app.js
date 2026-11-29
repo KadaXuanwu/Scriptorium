@@ -207,8 +207,10 @@ const toolHas = (s) => ({ efforts: (s?.efforts || []).length > 0, advisor: Boole
 const mappingHas = (tool) => ({ efforts: (tool?.efforts || []).length > 0, advisor: Boolean(tool?.advisor), compact: tool?.compactRange?.length === 2 });
 // The efforts one model of a coding tool takes: its own list where its models.json gives one (`perModel`), else the tool's.
 const effortsOf = (tool, model) => tool?.perModel?.[model]?.efforts || tool?.efforts || [];
-// `tool` is its view (toolView): the tag has the colour and the icon of its provider's manifest, where it has them.
-const toolBadge = (tool) => (tool?.title ? `<span class="badge tool" title="The coding tool that runs here"${tool.color ? ` style="--tool:${esc(tool.color)}"` : ''}>${
+// `tool` is its view (toolView): the tag has the colour and the icon of its provider's manifest, where it has them, and
+// the picture of its account cards (`card`) fills it.
+const toolBadge = (tool) => (tool?.title ? `<span class="badge tool${tool.color ? ' tint' : ''}${tool.card ? ' fill' : ''}" title="The coding tool that runs here" style="${
+  tool.color ? `--tool:${esc(tool.color)};` : ''}${tool.card ? `--art:url('${esc(tool.card)}')` : ''}">${
   tool.icon ? `<img src="${esc(tool.icon)}" alt="">` : ''}${esc(toolTitle(tool.title))}</span>` : '');
 // The accounts as the options of a select, each by its name alone, so the closed select shows the name. While the PC
 // has more than one coding tool, the list is in groups, one for each tool. `tool` gives an account's tool by name.
