@@ -811,7 +811,7 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(3px); a
 /* Filled with the picture of its provider's account cards (`card`), from the picture's bottom edge, under the name.
    The name is nearer the ink then, so it reads on the picture. */
 .badge.tool.fill { position: relative; overflow: hidden; isolation: isolate; color: color-mix(in srgb, var(--tool, var(--muted)) 35%, var(--ink)); }
-.badge.tool.fill::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--art) center bottom / cover no-repeat; opacity: 0.55; }
+.badge.tool.fill::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--art) center bottom / cover no-repeat; opacity: 0.35; }
 .badge.tool img { width: 12px; height: 12px; }
 /* On a card it ends the worker's status line or the account's email line, at the right. */
 .who-line { display: flex; align-items: center; gap: 8px; }
