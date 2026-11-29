@@ -363,7 +363,7 @@ function workerCard(worker) {
       names.map((p) => `<option${p === scope ? ' selected' : ''}>${esc(p)}</option>`).join('')}</select>` : '';
 
   const card = `worker:${worker.id}`;
-  return `<article class="card worker ${esc(worker.status)}${open ? ' open' : ''}${busyClass(card)}" data-card="${esc(`${scope}|${worker.id}`)}"${busyAttr(card)}>
+  return `<article class="card worker ${esc(worker.status)}${worker.passive ? ' passive' : ''}${open ? ' open' : ''}${busyClass(card)}" data-card="${esc(`${scope}|${worker.id}`)}"${busyAttr(card)}>
     <div class="worker-head"><div class="who"><strong>${renameable('worker', id, worker.name, `Worker ${id}`)}${project}</strong>
       <div class="who-line"><span class="doing ${tone}">${icon(glyph)}${words}</span>${toolBadge(toolView(state, worker.provider))}</div></div>
       <button class="round more" data-more="${id}" aria-expanded="${open}" aria-label="Details of worker ${id}">${icon('down')}</button>${cross('worker', id, `worker ${id}`)}</div>
