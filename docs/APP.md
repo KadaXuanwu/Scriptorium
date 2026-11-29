@@ -95,8 +95,8 @@ arrow or a Now, and its plugins open its environment only for a run. The switch 
 
 A card's ground tells the two apart at a glance: an active worker's has small arrows that run to the right in the action's
 colour, a passive worker's a grey glow with dots. While a worker's run works, its
-ground moves slowly: the arrows run to the right, and a passive worker's glow wanders over the card. A paused or a
-disabled worker has no ground. With the system's reduced motion, nothing moves.
+ground moves slowly: the arrows run to the right, and a passive worker's glow wanders over the card. A paused worker
+keeps its ground; a disabled worker's is grey and weaker, as the rest of its card. With the system's reduced motion, nothing moves.
 
 What a worker does now is a line under its name: Working (or applying answers, rebasing), Usage limit with the reset
 time, Resumes within a minute, Account at its stop line, Free, the words of a plugin while it makes the environment
