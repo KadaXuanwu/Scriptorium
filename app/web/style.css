@@ -639,7 +639,7 @@ details .text { margin-bottom: 12px; font-size: 14px; color: var(--muted); }
   opacity: 0.2;
   filter: saturate(0.85);
   --edge: rgb(0 0 0 / 0.3);
-  mask-image: linear-gradient(90deg, var(--edge), #000 56px, #000 calc(100% - 56px), var(--edge)), linear-gradient(var(--edge), #000 56px, #000 calc(100% - 56px), var(--edge));
+  mask-image: linear-gradient(90deg, var(--edge), #000 100px, #000 calc(100% - 100px), var(--edge)), linear-gradient(var(--edge), #000 100px, #000 calc(100% - 100px), var(--edge));
   mask-composite: intersect;
   pointer-events: none;
 }
