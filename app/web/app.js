@@ -876,7 +876,7 @@ function render() {
   // No blocking (docs/APP.md, Workers): the PC's switch, so this address's own project gives and saves it.
   const noBlocking = within(home, () => `<button class="take no-blocking${s.away ? ' on' : ''}${busyClass('away')}"${busyAttr('away')} data-away aria-pressed="${Boolean(s.away)}"
     title="${s.away ? 'No question stops work' : 'A question can stop work'}">${icon(s.away ? 'check' : 'lock')}No blocking</button>`);
-  put($('all-buttons'), `<button data-status="active" data-worker="all">${icon('play')}All active</button>
+  put($('all-buttons'), `<button data-status="active" data-worker="all">${icon('play')}Enable All</button>
     <button data-status="paused" data-worker="all">${icon('pause')}Pause all</button>${noBlocking}`);
   put($('worker-list'), (drawEach(workersShown, workerCard) || quiet('No worker has reported yet.')) + addTile('worker', 'Add a worker'));
   if ($('config').open) drawConfig();
@@ -1288,13 +1288,17 @@ function sendStatus(project, worker, to, how) {
 // 'all' is every worker of the projects shown (the select).
 const statusTo = (project, worker, to, how) => Promise.all((worker === 'all' ? names.filter((p) => !shownOf || p === shownOf) : [project]).map((p) => sendStatus(p, worker, to, how)));
 
-function setStatus(project, worker, to) {
+async function setStatus(project, worker, to) {
   const views = worker === 'all' ? all('workers').filter(({ p }) => !shownOf || p === shownOf).map(({ item }) => item)
     : states[project].workers.filter((w) => w.id === worker);
   const who = worker === 'all' ? `all workers${shownOf ? ` of ${shownOf}` : ''}` : `worker ${worker}`;
   // No choice while no run works: a pause only keeps a held run from resuming. 'checkpoint' ends no process ('now'
   // would end a held run's compaction). A disable still asks: After the ticket lets a held run resume and finish.
   if (to === 'active' || (!views.some(working) && (to === 'paused' || !views.some((w) => w.run)))) {
+    // A press that changes every worker asks first, also where there is no choice to make (the dialog below asks too).
+    if (worker === 'all' && !await ask(`${to === 'active' ? 'Enable' : 'Pause'} ${who}`,
+      to === 'active' ? 'Every worker shown becomes active, also a paused and a disabled one.' : 'Every worker shown is paused.',
+      to === 'active' ? 'Enable all' : 'Pause all')) return;
     statusTo(project, worker, to, to === 'active' ? '' : 'checkpoint');
     return;
   }

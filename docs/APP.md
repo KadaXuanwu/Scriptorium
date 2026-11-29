@@ -69,7 +69,10 @@ with a mouse at once, on a touch screen after a short hold. The order is the PC'
 in the settings), so every device shows the same; a new worker goes last, after the others in the order of their
 numbers. Account cards move the same way, and a renamed account keeps its place.
 
-**No blocking** is a switch in the tab's head, beside All active and Pause all, for the days when the owner is not
+**Enable All** and **Pause all**, in the tab's head, change every worker shown, so the page always asks first: with
+the choice of how to stop where a run works, with a plain yes or Cancel where there is nothing to choose.
+
+**No blocking** is a switch in the tab's head, beside Enable All and Pause all, for the days when the owner is not
 there ([QUEUE.md](QUEUE.md), No blocking). It is violet while it is on. It is the PC's (`away`), so it shows the same
 for every project, and the page's own project saves it. While it is on, no question holds a PR or a ticket: each goes
 on with the worker's default and waits under Not blocking on Questions, and a stuck run gets one more try. When a
@@ -405,7 +408,7 @@ queue and page server ([README.md](../README.md), Limits); the page loads them a
 - **Questions, Queue and History:** one list of every project. In the Queue a project's own order stays, and between
   the projects the priority decides. Every tab has the same select at the right end of the title's line: All and each
   project, on Workers, Questions, Queue and History with its count of workers, questions, queued tickets or merged PRs.
-  A project shows only that project's workers (All active and Pause all act on them), lists, totals, Details settings
+  A project shows only that project's workers (Enable All and Pause all act on them), lists, totals, Details settings
   and info text. Accounts are the PC's, so the select changes nothing there. All tabs share the choice, and it stays on
   the device; the tab counters count the project shown (Accounts, the PC's, counts every project).
 - **The mark:** while the PC has two projects or more, each worker, question, ticket and history row carries its
