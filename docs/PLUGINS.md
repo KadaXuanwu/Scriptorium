@@ -367,7 +367,9 @@ Each was seen with a provider on a real queue.
   its job's message word for word and each playbook rule only as the summary's short line. Seen: after its second
   compaction a run wrote `progress.json` with keys of its own, and the page showed no progress for the rest of the
   run. What a run must get right long after its start goes into the message, in few words: the base's own, or the
-  `Prompt` that a plugin's `GetRun` adds.
+  `Prompt` that a plugin's `GetRun` adds. Where the tool can add text to the context after a compaction, give the run
+  the Checkpoints part of the base's playbook again there, from the copy in the queue folder
+  (`playbooks/PLAYBOOK.md`): that costs no word of the prompt and no turn of the run.
 
 ### Its manifest
 
