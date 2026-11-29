@@ -186,7 +186,7 @@ Each card has two slots:
 the project's), areas, size, then the model and effort of its run (Now) or, for a ticket not started, its complexity
 (Next, Queue).
 
-**Add and remove.** The last tile of the list adds a worker; the cross at the top right of a card removes one. Each asks
+**Add and remove.** The last tile of the list adds a worker; the cross on the border at a card's top right corner removes one. Each asks
 first, in the page's one dialog.
 
 - **Add a worker** asks for its account, and for its project while the PC has two or more: the page sends it to the

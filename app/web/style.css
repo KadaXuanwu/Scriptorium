@@ -404,14 +404,13 @@ textarea:focus, input:focus { border-color: var(--accent); outline: none; }
 }
 @media (prefers-reduced-motion: reduce) { .worker.running, .worker.running::before { animation: none !important; } }
 /* The name and the head's buttons on the first row; the status line under them, the card's full width. */
-.worker-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: start; }
+.worker-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
 .who { display: contents; }
 .who > strong { grid-area: 1 / 1; align-self: center; min-width: 0; }
-.who-line { grid-area: 2 / 1 / 3 / 4; }
+.who-line { grid-area: 2 / 1 / 3 / 3; }
 /* The arrow is smaller than a round button, also on a touch screen: at a button's size it reaches the tool's chip in
    the line under it. */
 .worker-head > .more { grid-area: 1 / 2; margin-left: 12px; align-self: center; width: 28px; height: 28px; min-height: 28px; margin-bottom: 4px; }
-.worker-head > button.x { grid-area: 1 / 3; margin-left: 12px; }
 .doing { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--tone); }
 .doing a { color: inherit; text-decoration: underline; }
 .doing.good .i { animation: pulse 1.6s ease-in-out infinite; }
@@ -438,7 +437,7 @@ textarea:focus, input:focus { border-color: var(--accent); outline: none; }
    the top right corner: out of the flow, so it takes no room from the ticket, and with the card's ground, so it
    breaks the line. */
 .slot.next > .round { align-self: flex-end; }
-.slot.next > button.x { position: absolute; top: -8px; right: -8px; width: 22px; height: 22px; min-height: 22px; margin: 0; border-radius: 50%; background: var(--card); }
+.slot.next > button.x { position: absolute; top: -8px; right: -8px; width: 22px; height: 22px; min-height: 22px; border-radius: 50%; background: var(--card); }
 .slot.next > button.x:hover { background: color-mix(in srgb, var(--bad) 12%, var(--card)); }
 @media (pointer: coarse) { .slot.next > button.x { top: -11px; right: -11px; width: 30px; height: 30px; min-height: 30px; } }
 .slot-label { width: 38px; flex: none; padding-top: 2px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
@@ -812,14 +811,23 @@ details .text { margin-bottom: 12px; font-size: 14px; color: var(--muted); }
 #worker-list > .add-tile { margin-bottom: 16px; }
 @container (min-width: 736px) { #worker-list > .add-tile { grid-row: span 10; } }
 @container (max-width: 735px) { #worker-list > .add-tile { grid-row: span 4; } }
-/* The cross at the top right of a card: quiet until the pointer is on it. Its negative margin keeps the head line as
-   high as before. */
-button.x { width: 28px; height: 28px; min-height: 28px; margin: -4px -8px -4px 0; padding: 0; flex: none; border: 0; border-radius: 8px; background: transparent; color: var(--muted); }
+/* A cross: quiet until the pointer is on it. */
+button.x { width: 28px; height: 28px; min-height: 28px; padding: 0; flex: none; border: 0; border-radius: 8px; background: transparent; color: var(--muted); }
 button.x:hover { color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, transparent); }
 button.x .i { width: 16px; height: 16px; }
-@media (pointer: coarse) { button.x { width: 36px; height: 36px; min-height: 36px; margin: -8px -10px -8px 0; } }
-/* In a row the cross stands before the priority, not at a card's corner: no pull to the edge. */
-.row > button.x { margin: 0; }
+@media (pointer: coarse) { button.x { width: 36px; height: 36px; min-height: 36px; } }
+/* A card's cross sits on the card's border, at its top right corner, as a Queue next's does on its slot: out of the
+   flow, so the head's chip reaches the card's edge. Half of it lies on the page, so it has the card's ground and a
+   line of its own. */
+.worker, .account { position: relative; }
+:is(.worker-head, .account-head) > button.x { --ground: var(--card); position: absolute; top: -8px; right: -8px; width: 22px; height: 22px; min-height: 22px; border: 1px solid var(--line); border-radius: 50%; background: var(--ground); }
+.worker-head > button.x { --ground: var(--fill); }
+.worker.disabled .worker-head > button.x { --ground: color-mix(in srgb, var(--fill), var(--bg)); }
+:is(.worker-head, .account-head) > button.x:hover { background: color-mix(in srgb, var(--bad) 12%, var(--ground)); }
+@media (pointer: coarse) { :is(.worker-head, .account-head) > button.x { top: -9px; right: -9px; width: 30px; height: 30px; min-height: 30px; } }
+/* Room for that cross above the first row of cards: the pane starts higher by what it adds, so the cards stay where
+   they were. */
+.pane:has(> .grid) { margin-top: -6px; padding-top: 8px; }
 #ask-fields[hidden], #ask-yes[hidden], #ask-also[hidden] { display: none; }
 #ask-fields { margin: -6px 0 18px; }
 #ask label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
