@@ -363,6 +363,11 @@ Each was seen with a provider on a real queue.
   own only to the shortest window, and an account's own limits count only in a window that has defaults (`Get-PickUp`
   in `limits.ps1`), so the owner cannot add them on the page. They keep a large ticket from starting late in the
   window, and leave room unused that a small one would fill.
+- **A compaction keeps the job's message, not the playbooks.** After the tool compacts a run's context, the run has
+  its job's message word for word and each playbook rule only as the summary's short line. Seen: after its second
+  compaction a run wrote `progress.json` with keys of its own, and the page showed no progress for the rest of the
+  run. What a run must get right long after its start goes into the message, in few words: the base's own, or the
+  `Prompt` that a plugin's `GetRun` adds.
 
 ### Its manifest
 
