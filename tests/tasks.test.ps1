@@ -102,21 +102,23 @@ Set-Content (Join-Path $app 'skill.md') 'new rule' -Encoding utf8
 Set-Content (Join-Path $app 'new.json') '{}' -Encoding utf8
 Assert-Equal "$(Publish-SetupFiles $app @('skill.md', 'new.json'))" '' 'a level checkout: no line for the owner'
 Assert-Equal "$(& git -C $app status --porcelain) $((& git -C $app rev-parse HEAD) -eq (& git -C $hub rev-parse main)) $(& git -C $hub log -1 --format=%s main)" ' True Set up Scriptorium' 'the checkout is clean and level with the pushed commit'
-# From a checkout that is behind: the commit goes on GitHub's branch with setup's file alone, and nothing is pulled.
+# From a checkout that is behind: the commit goes on GitHub's branch with the named files alone, a changed one and a
+# removed one (uninstall.ps1), and nothing is pulled.
 Run-Git $other pull
 Commit $other 'merged.txt'
 Run-Git $other push
 Set-Content (Join-Path $app 'first.txt') 'the owner at work' -Encoding utf8
 Set-Content (Join-Path $app 'skill.md') 'newer rule' -Encoding utf8
+Remove-Item (Join-Path $app 'new.json')
 $head = & git -C $app rev-parse HEAD
-Assert-Equal ("$(Publish-SetupFiles $app @('skill.md'))" -match "^The checkout is behind GitHub's main") $true 'a checkout that is behind: a line for the owner'
+Assert-Equal ("$(Publish-SetupFiles $app @('skill.md', 'new.json') 'Remove it')" -match "^The checkout is behind GitHub's main") $true 'a checkout that is behind: a line for the owner'
 Assert-Equal "$((& git -C $app rev-parse HEAD) -eq $head) $(Test-Path (Join-Path $app 'merged.txt')) $(Get-Content (Join-Path $app 'first.txt'))" 'True False the owner at work' 'the checkout keeps its branch, its files and the owner''s change'
-Assert-Equal "$(& git -C $hub diff --name-only main~1 main) $(& git -C $hub log -1 --format=%s main) $((& git -C $hub show main:skill.md) -match 'newer rule') $(& git -C $hub ls-tree --name-only main merged.txt)" 'skill.md Set up Scriptorium True merged.txt' 'GitHub''s branch has the commit on top, with that file alone'
-# Again before a pull: the file is on GitHub already, so no second commit.
+Assert-Equal "$(& git -C $hub diff --name-only main~1 main) | $(& git -C $hub log -1 --format=%s main) | $((& git -C $hub show main:skill.md) -match 'newer rule') | $(& git -C $hub ls-tree --name-only main merged.txt new.json)" 'new.json skill.md | Remove it | True | merged.txt' 'GitHub''s branch has the commit on top, with those files alone'
+# Again before a pull: the change is on GitHub already, so no second commit.
 $tip = & git -C $hub rev-parse main
-Publish-SetupFiles $app @('skill.md') | Out-Null
+Publish-SetupFiles $app @('skill.md', 'new.json') | Out-Null
 Assert-Equal ((& git -C $hub rev-parse main) -eq $tip) $true 'a second run pushes nothing'
-# The owner's pull then goes through, past the staged file, and keeps their change.
+# The owner's pull then goes through, past the staged files, and keeps their change.
 Run-Git $app pull --ff-only
 Assert-Equal "$(& git -C $app status --porcelain) $(Test-Path (Join-Path $app 'merged.txt'))" ' M first.txt True' 'the pull brings the commits; only the owner''s change is left'
 
