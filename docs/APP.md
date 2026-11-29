@@ -34,7 +34,7 @@ the pushes use no model (except an account's Ping): every choice below is a scri
 
 One fixed viewport: the page itself never scrolls, so nothing moves when a scrollbar comes or goes. Each list scrolls
 in its own pane. The title's line is as high as a button on every tab. The page's ground is a sheet under a lamp: a soft light falls from
-the top left, the rail, the cards and the lists catch a little of it at their top edge, and a fine grain lies over all
+the top left, faint contour lines like a map's lie on the whole ground, the rail, the cards and the lists catch a little of it at their top edge, and a fine grain lies over all
 of them; a dialog lies above the grain. The cards of one row (Workers, Accounts) share
 their row lines, so each part and each button sits at the same height in each card. A card always has the same parts in
 the same order; text that comes and goes has a line of its own. The tabs are a rail on a wide screen, a rail of icons on

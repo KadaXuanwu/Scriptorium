@@ -55,13 +55,27 @@
 html, body { height: 100%; margin: 0; overflow: hidden; }
 /* The page's ground, grain and light: the page is a sheet under a lamp. A soft light falls from the top left (here),
    the rail and each card and list catch a little of it at their top edge, and a fine grain lies over all of them
-   (#app::after), so the rail, the cards and the page are one material. A dialog lies above the grain. */
+   (#app::after), so the rail, the cards and the page are one material. A dialog lies above the grain.
+   The ground has the lines of a map (body::before): slow contour lines in the ink's colour, no hue, as a colour has a
+   meaning. They are the edges between the levels of one wide noise, so no line repeats. The picture is one piece at its own size, as large as a large screen and never stretched (a stretched one is coarse), and drawn wider than what shows: the blur's faded edge would
+   draw a bundle of lines there, as a seam. They are as strong everywhere on the page. */
 body {
   background: radial-gradient(1100px 760px at 14% -12%, color-mix(in srgb, var(--ink) 6%, transparent), transparent 70%), var(--bg);
   color: var(--ink);
   font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-variant-numeric: tabular-nums;
   -webkit-tap-highlight-color: transparent;
+}
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--ink);
+  opacity: 0.055;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='3840' height='2160' viewBox='60 60 3840 2160'%3E%3Cfilter id='c' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0022' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1 0 0 0 0'/%3E%3CfeGaussianBlur stdDeviation='5'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='discrete' tableValues='0 1 0 1 0 1 0 1 0 1 0 1 0 1 0 1'/%3E%3C/feComponentTransfer%3E%3CfeGaussianBlur stdDeviation='2.5'/%3E%3CfeComponentTransfer result='p'%3E%3CfeFuncA type='linear' slope='12' intercept='-5.5'/%3E%3C/feComponentTransfer%3E%3CfeMorphology operator='dilate' radius='1'/%3E%3CfeComposite in2='p' operator='out'/%3E%3CfeGaussianBlur stdDeviation='.5'/%3E%3C/filter%3E%3Crect width='3960' height='2280' filter='url(%23c)'/%3E%3C/svg%3E");
+  mask-repeat: no-repeat;
 }
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
@@ -381,7 +395,7 @@ textarea:focus, input:focus { border-color: var(--accent); outline: none; }
 @property --glow-x { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
 @property --glow-y { syntax: '<percentage>'; inherits: false; initial-value: 100%; }
 /* `--at` is where the clock puts the motion (app.js, workerCard); 36s is a whole count of the arrows' turns. */
-.worker.active.running:not(.passive)::before { animation: ground-run 4s linear var(--at, 0s) infinite; }
+.worker.active.running:not(.passive)::before { animation: ground-run calc(36s / 11) linear var(--at, 0s) infinite; }
 .worker.active.passive.running { animation: ground-drift 36s ease-in-out var(--at, 0s) infinite; }
 @keyframes ground-run { to { -webkit-mask-position: 18px 0, 0 0; mask-position: 18px 0, 0 0; } }
 @keyframes ground-drift {
@@ -612,7 +626,7 @@ details .text { margin-bottom: 12px; font-size: 14px; color: var(--muted); }
 
 /* Accounts: a window's meter. The handle is the stop line; the part right of it the workers leave. */
 .account { row-gap: 12px; }
-/* The picture of the account's coding tool (its plugin's `card`), faint and greyed behind the card's parts. Placed out
+/* The picture of the account's coding tool (its plugin's `card`), faint and greyed behind the card's parts, and a little fainter in a band along the card's four edges (a vignette of the card's own shape). Placed out
    of the card's grid, under its parts. */
 .account.art { position: relative; isolation: isolate; }
 .account.art::before {
@@ -624,6 +638,9 @@ details .text { margin-bottom: 12px; font-size: 14px; color: var(--muted); }
   background: var(--art) center / cover no-repeat;
   opacity: 0.2;
   filter: saturate(0.85);
+  --edge: rgb(0 0 0 / 0.3);
+  mask-image: linear-gradient(90deg, var(--edge), #000 56px, #000 calc(100% - 56px), var(--edge)), linear-gradient(var(--edge), #000 56px, #000 calc(100% - 56px), var(--edge));
+  mask-composite: intersect;
   pointer-events: none;
 }
 /* A window of some models sits in the part of the account's last window, under its meter. */
