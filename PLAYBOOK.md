@@ -68,7 +68,8 @@ one line what you do with it (`**Worker 1:** Read. Moving the check to the serve
    queue folder: it holds the files of every run before you.
 
 Your coding tool may compact your context when it grows large: the checkpoint's commit and `progress.json` are what
-you find again after it.
+you find again after it. It keeps the job's message and not this playbook, so that message names the keys of
+`progress.json`: write no others.
 
 **Comment note.** `comments.md` in the queue folder means the owner commented on the ticket or the job's PR, and the run
 has not read it. While a run works, the worker script checks every 2 minutes and writes the note, with each place and

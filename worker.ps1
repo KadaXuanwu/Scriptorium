@@ -1269,8 +1269,11 @@ function Invoke-Worker($job, [string] $log, $paused) {
                 "(Another repository applies: read $parts/PLAYBOOK-repo.md). Your job: $task."
         }
     }
+    # The keys of progress.json are in the message, and in words: a tool's compaction keeps the message word for word
+    # and a playbook's rule only in short, and a run then wrote keys of its own that the page does not read.
     $prompt += " You run on $model$(if ($effort) { " at $effort effort" }): name $(if ($effort) { 'both' } else { 'it' }) in the PR body. Your queue folder is " +
-        "$($queueDir.Replace('\', '/')): at each checkpoint write progress.json there and look for limit.md, stop.md, " +
+        "$($queueDir.Replace('\', '/')): at each checkpoint write progress.json there, one line of JSON with the keys ticket " +
+        "($($job.Ticket)), done (the part just done) and next (the next part), and look for limit.md, stop.md, " +
         "comments.md and away.md there (PLAYBOOK.md, Checkpoints). The Scriptorium folder is $($PSScriptRoot.Replace('\', '/')): " +
         "run a script of it where a playbook says so, and change no file in it."
     # The rest of a job whose model reached its limit (docs/QUEUE.md, A model's limit). The note carries the whole
