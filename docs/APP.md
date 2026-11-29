@@ -93,8 +93,8 @@ yet.
 A passive worker's Active reads **Passive** ([QUEUE.md](QUEUE.md), A passive worker): it takes a new ticket only at the
 arrow or a Now, and its plugins open its environment only for a run. The switch is in its Config.
 
-A card's ground tells the two apart at a glance: an active worker's has a slight glow in the action's colour with fine
-slanted lines, a passive worker's a grey glow with dots. A paused or a disabled worker has neither.
+A card's ground tells the two apart at a glance: an active worker's has small arrows that run to the right in the action's
+colour, a passive worker's a grey glow with dots. A paused or a disabled worker has neither.
 
 What a worker does now is a line under its name: Working (or applying answers, rebasing), Usage limit with the reset
 time, Resumes within a minute, Account at its stop line, Free, the words of a plugin while it makes the environment

@@ -305,12 +305,26 @@ textarea:focus, input:focus { border-color: var(--accent); outline: none; }
 .worker.disabled .slot, .worker.disabled .who > * { opacity: 0.55; }
 /* A disabled card is halfway between an enabled card and the page, in both themes. */
 .worker.disabled { background: color-mix(in srgb, var(--card), var(--bg)); }
-/* A slight ground tells an active worker from a passive one at a glance. Active: a glow in the action's colour from
-   the top right, with fine slanted lines. Passive (app.js, workerCard): a grey glow from the bottom left, with dots.
-   A paused or a disabled worker has neither. */
-.worker.active {
-  background-image: radial-gradient(130% 100% at 100% 0, color-mix(in srgb, var(--accent) 13%, transparent), transparent 62%),
-    repeating-linear-gradient(120deg, color-mix(in srgb, var(--accent) 5%, transparent) 0 1px, transparent 1px 12px);
+/* A slight ground tells an active worker from a passive one at a glance. Active: small arrows that run to the right
+   in the action's colour, weaker toward the right edge, over a glow that fades the same way. Passive (app.js,
+   workerCard): a grey glow from the bottom left, with dots. A paused or a disabled worker has neither. */
+.worker.active:not(.passive) {
+  position: relative;
+  isolation: isolate;
+  background-image: linear-gradient(90deg, color-mix(in srgb, var(--accent) 11%, transparent), color-mix(in srgb, var(--accent) 4%, transparent));
+}
+.worker.active:not(.passive)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background-color: var(--accent);
+  opacity: 0.16;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26'%3E%3Cpath d='M8 5l8 8-8 8' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"), linear-gradient(90deg, #000, rgb(0 0 0 / 0.4));
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
 }
 .worker.active.passive {
   background-image: radial-gradient(130% 100% at 0 100%, color-mix(in srgb, var(--muted) 16%, transparent), transparent 62%),
