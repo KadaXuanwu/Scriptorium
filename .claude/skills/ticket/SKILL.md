@@ -85,20 +85,29 @@ queue, and the part of a file that you need, in one range. Keep a command's outp
      that label means a question, and the page would show the ticket as waiting on the owner. Park it, or give it a
      `Blocked by` line when a ticket must merge first.
    - **Areas:** an `area:*` label is a lock: a ticket waits while a ticket in flight holds the same area, so it keeps
-     two workers off the same files. Choose it from the files the ticket changes, not from its topic. The list is not
-     fixed:
-     1. Find the files the ticket changes, from the code.
+     two workers off the same files. Choose it from the files the ticket reworks, not from its topic and not from every
+     file it touches (6). The list is not fixed:
+     1. Find the files the ticket reworks, from the code.
      2. Read the areas in use and those of the open tickets, from the command of step 1.
-     3. If an area covers those files, use it. Two tickets that change the same files must share an area. Use no
+     3. If an area covers those files, use it. Two tickets that rework the same files must share an area. Use no
         synonym: a second name for the same files is no lock.
      4. If no area fits, make one, with the files in its description:
         `gh label create "area:<name>" --color c5def5 --description "<what it covers: main files>"`.
         Name it with one or two lower-case words. Inside a larger area, use a slash: `area:api/auth`. A new part gets
         its own name.
-     5. Use one or two areas, each as narrow as the files let it be. An area holds every area inside it: `area:api`
-        stops all `area:api/*` tickets, so use it only when the ticket reworks files all over the api.
-     6. A small addition to a file that nearly every ticket changes needs no area, as git merges it. A rework of such a
-        file does.
+     5. One area is the rule: the narrowest that covers the reworked files. Each further area and each parent area
+        makes more tickets wait, so take one only when the ticket cannot do without it:
+        - **A second area:** only when the ticket reworks files of both, and it cannot be two tickets that each
+          merge alone (More than one ticket).
+        - **A parent area:** `area:api` holds every `area:api/*`. Take it only when the ticket reworks files in
+          most of its parts and cannot be split. A ticket that reworks two or three parts takes the areas of those
+          parts. Files of the api that are in no part get an area of their own inside it (4), not the parent.
+        - Give the reason for each such area in your report (step 3), so the owner sees what the ticket holds.
+     6. Lock what the ticket reworks, not what it touches. A few changed lines in a file need no area: a new name for
+        a value, a changed call, a small addition to a file that nearly every ticket changes. Git merges them, and the
+        merger sends a PR that does clash back to its worker for a rebase. A rework of a file that nearly every ticket
+        changes does need one. So a change that runs thinly through many parts (a rename all over the api) holds the
+        areas of the parts it reworks, and not `area:api`: every `area:api/*` ticket would wait hours for a few lines.
    - **Another repo:** work in another of the owner's repos (`repos` in `scriptorium.json`) gets `repo:<Name>` instead
      of an area. The ticket stays here, and the PR opens there (`PLAYBOOK-repo.md`).
    - **Size:** how much usage it takes, not how hard it is: `size:S` (little to read and change), `size:M` (a feature's
@@ -115,7 +124,8 @@ queue, and the part of a file that you need, in one range. Keep a command's outp
      plainest thing that makes the feature work, with no variants, no polish and no hold. Write that into the ticket.
      The polished work is a later ticket. A new look still comes as three plain candidates with screenshots, the first
      built in, and the owner picks in an open question (`PLAYBOOK-pictures.md`, The owner's pick).
-3. Report the number and the link, in one line.
+3. Report the number and the link, in one line. If the ticket holds more than one area or a parent area, add why it
+   cannot do with less (Areas, 5).
 
 ### More than one ticket
 

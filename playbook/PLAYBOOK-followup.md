@@ -29,7 +29,7 @@ The merger gives the follow-up that repo's label (Another repository); without i
 **Complexity:** one of the project's complexities (low, medium, high, design, or its own).
 Decide size and complexity again for this work by the ticket skill's rules (Filing a ticket), never from this
 ticket's labels. The merger gives the follow-up those labels; without a line, M and medium.
-**Area:** the `area:*` names of the files it changes (ticket skill, Areas), also when they are this ticket's. The
+**Area:** the `area:*` names of the files it reworks (ticket skill, Areas), also when they are this ticket's. The
 merger makes a new one. Without this line, the follow-up keeps this ticket's areas.
 **Start here:** what you found: the files (linked), the mechanism, what you ruled out. The next run starts here.
 **Scope:** what it includes and what it leaves out.

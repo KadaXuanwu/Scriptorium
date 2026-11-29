@@ -64,7 +64,7 @@ involved.
 | Label | Means |
 | ----- | ----- |
 | `P0` / `P1` / `P2` | Queued; P0 first; within a priority the bigger ticket first (L, M, S), then the oldest. No priority label: parked, never taken |
-| `area:*` | The files it changes, so two workers stay off the same files. A ticket waits while a ticket in flight (claimed, not waiting on the owner) holds the same area, or one inside the other: `area:api` clashes with `area:api/auth`, and `area:api/auth` does not clash with `area:api/search` ([areas.ps1](../areas.ps1)). The list is not fixed: whoever writes a ticket uses an area that fits or makes a new one (the ticket skill, Areas) |
+| `area:*` | The files it reworks, so two workers stay off the same files; a few changed lines in a file hold no area (the ticket skill, Areas). A ticket waits while a ticket in flight (claimed, not waiting on the owner) holds the same area, or one inside the other: `area:api` clashes with `area:api/auth`, and `area:api/auth` does not clash with `area:api/search` ([areas.ps1](../areas.ps1)). The list is not fixed: whoever writes a ticket uses an area that fits or makes a new one (the ticket skill, Areas) |
 | `size:S` / `M` / `L` | How much usage it will take, the front desk's estimate (a follow-up's: the run that writes it). None counts as M. It picks the pick-up limit only (Dispatching) |
 | `complexity:*` | How hard it is to get right, the front desk's call (a follow-up's: the run that writes it, never its ticket's). It picks the model (Models). None counts as medium. Independent of size: a one-line core rule can be high and S, a rename across fifty files low and L |
 | `repo:<Name>` | The work happens in the owner's repo `<Name>` ([PLAYBOOK-repo.md](../playbook/PLAYBOOK-repo.md)); it counts as an area |
