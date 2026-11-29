@@ -193,11 +193,7 @@ if ($Repo) {
     }
     if ($removed.Count) {
         if ($Commit) {
-            Invoke-Step "Commit and push the removal of $($removed -join ', ')" {
-                Invoke-Native 'git' (@('-C', $main, 'add', '-A', '--') + $removed) | Out-Null
-                Invoke-Native 'git' (@('-C', $main, 'commit', '--quiet', '-m', 'Remove Scriptorium', '--') + $removed) | Out-Null
-                Invoke-Native 'git' @('-C', $main, 'push', '--quiet') | Out-Null
-            }
+            Invoke-Step "Commit and push the removal of $($removed -join ', ')" { Publish-SetupFiles $main $removed 'Remove Scriptorium' }
         } else {
             $quoted = ($removed | ForEach-Object { "'$_'" }) -join ' '
             Write-Output "Commit and push the removal (or run uninstall again with -Repo -Commit):"
