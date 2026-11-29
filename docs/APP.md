@@ -93,8 +93,9 @@ yet.
 A passive worker's Active reads **Passive** ([QUEUE.md](QUEUE.md), A passive worker): it takes a new ticket only at the
 arrow or a Now, and its plugins open its environment only for a run. The switch is in its Config.
 
-A card's ground tells the two apart at a glance: an active worker's has small arrows that run to the right in the action's
-colour, a passive worker's a grey glow with dots. While a worker's run works, its
+A card's ground tells the two apart at a glance: an active worker's card takes one tint: its fill, its parts and
+its lines lean a little to the action's colour, and thin arrows that run to the right show in the gaps between the
+parts. A passive worker's card is grey, a glow with dots. While a worker's run works, its
 ground moves slowly: the arrows run to the right, and a passive worker's glow wanders over the card. A paused worker
 keeps its ground; a disabled worker's is grey and weaker, as the rest of its card. With the system's reduced motion, nothing moves.
 
