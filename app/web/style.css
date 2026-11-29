@@ -311,11 +311,13 @@ textarea:focus, input:focus { border-color: var(--accent); outline: none; }
 .worker.disabled .slot, .worker.disabled .who > * { opacity: 0.55; }
 /* A slight ground tells an active worker from a passive one at a glance: the card takes one tint (`--tint`). Its own
    fill, its parts and its lines all lean a little to it, so the parts are of the ground's family and keep a full
-   fill: the text on them stands on a plain ground. Active: the action's colour, with thin arrows that run to the
-   right in the gaps between the parts, a little weaker toward the right edge. Passive (app.js, workerCard): sand, a
-   glow from the bottom left with dots. A paused and a disabled worker keep their kind's tint; a disabled worker's
-   marks are weaker, as the rest of its card is. `--card0`, `--raised0` and `--line0` are the theme's own colours
-   (the root's): a card cannot mix its new `--raised` from the `--raised` it replaces. */
+   fill: the text on them stands on a plain ground. Marks show in the gaps between the parts, a little weaker toward
+   the right edge: thin arrows that point right on an active worker's card, in the action's colour, and dots on a
+   passive worker's (app.js, workerCard), in sand, over a glow from the bottom left. The two kinds have one grid: a
+   mark every 18px from the card's top left corner, so two cards of a size have the same count of marks at the same
+   places. A paused and a disabled worker keep their kind's tint; a disabled worker's marks are weaker, as the rest of
+   its card is. `--card0`, `--raised0` and `--line0` are the theme's own colours (the root's): a card cannot mix its
+   new `--raised` from the `--raised` it replaces. */
 .worker {
   position: relative;
   isolation: isolate;
@@ -324,32 +326,35 @@ textarea:focus, input:focus { border-color: var(--accent); outline: none; }
   --raised: color-mix(in srgb, var(--raised0) 92%, var(--tint));
   --line: color-mix(in srgb, var(--line0) 87%, var(--tint));
   --track: color-mix(in srgb, var(--line0) 87%, var(--tint));
-  --mark: color-mix(in srgb, var(--tint) 55%, var(--muted));
+  --mark: var(--accent);
   background-color: var(--fill);
 }
-.worker.passive { --tint: var(--passive); }
+.worker.passive { --tint: var(--passive); --mark: color-mix(in srgb, var(--passive) 55%, var(--muted)); }
 /* A disabled card is halfway between an enabled card and the page, in both themes. */
 .worker.disabled { background-color: color-mix(in srgb, var(--fill), var(--bg)); }
-.worker:not(.passive)::before {
+/* The marks: the card's colour seen through a mask of two layers, the mark on its 18px grid and the fade to the right. */
+.worker::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
   border-radius: inherit;
   pointer-events: none;
-  background-color: var(--accent);
+  background-color: var(--mark);
   opacity: 0.12;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Cpath d='M8 5.5l5.5 5.5-5.5 5.5' fill='none' stroke='black' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"), linear-gradient(90deg, #000, rgb(0 0 0 / 0.5));
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Cpath d='M7 5l4 4-4 4' fill='none' stroke='black' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") 0 0 / 18px 18px, linear-gradient(90deg, #000, rgb(0 0 0 / 0.5));
   -webkit-mask-composite: source-in;
   mask-composite: intersect;
 }
-.worker.disabled:not(.passive)::before { opacity: 0.08; }
-.worker.passive {
-  background-image: radial-gradient(130% 100% at var(--glow-x) var(--glow-y), color-mix(in srgb, var(--mark) 12%, transparent), transparent 62%),
-    radial-gradient(circle, color-mix(in srgb, var(--mark) 17%, transparent) 1px, transparent 1.5px);
-  background-size: auto, 14px 14px;
+/* A dot is a smaller mark than an arrow, so it is a little stronger to weigh the same. */
+.worker.passive::before {
+  opacity: 0.2;
+  -webkit-mask-image: radial-gradient(circle, #000 1.1px, transparent 1.6px), linear-gradient(90deg, #000, rgb(0 0 0 / 0.5));
 }
-.worker.passive.disabled { background-image: radial-gradient(circle, color-mix(in srgb, var(--mark) 10%, transparent) 1px, transparent 1.5px); background-size: 14px 14px; }
+.worker.disabled::before { opacity: 0.08; }
+.worker.passive.disabled::before { opacity: 0.13; }
+.worker.passive { background-image: radial-gradient(130% 100% at var(--glow-x) var(--glow-y), color-mix(in srgb, var(--mark) 12%, transparent), transparent 62%); }
+.worker.passive.disabled { background-image: none; }
 /* While the worker's run works (app.js, workerCard: `running`), its ground moves slowly: the arrows run to the right
    by one arrow's width in a turn, so the turn has no seam, and a passive worker's glow wanders over the card. The
    glow's place is a registered property, so a browser can move it; one that cannot leaves it at the bottom left. */
@@ -358,7 +363,7 @@ textarea:focus, input:focus { border-color: var(--accent); outline: none; }
 /* `--at` is where the clock puts the motion (app.js, workerCard); 36s is a whole count of the arrows' turns. */
 .worker.active.running:not(.passive)::before { animation: ground-run 4s linear var(--at, 0s) infinite; }
 .worker.active.passive.running { animation: ground-drift 36s ease-in-out var(--at, 0s) infinite; }
-@keyframes ground-run { to { -webkit-mask-position: 22px 0, 0 0; mask-position: 22px 0, 0 0; } }
+@keyframes ground-run { to { -webkit-mask-position: 18px 0, 0 0; mask-position: 18px 0, 0 0; } }
 @keyframes ground-drift {
   33% { --glow-x: 100%; --glow-y: 70%; }
   66% { --glow-x: 40%; --glow-y: 0%; }
