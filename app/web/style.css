@@ -320,10 +320,10 @@ textarea:focus, input:focus { border-color: var(--accent); outline: none; }
   position: relative;
   isolation: isolate;
   --tint: var(--accent);
-  --fill: color-mix(in srgb, var(--card0) 95.5%, var(--tint));
-  --raised: color-mix(in srgb, var(--raised0) 91%, var(--tint));
-  --line: color-mix(in srgb, var(--line0) 85.5%, var(--tint));
-  --track: color-mix(in srgb, var(--line0) 85.5%, var(--tint));
+  --fill: color-mix(in srgb, var(--card0) 96%, var(--tint));
+  --raised: color-mix(in srgb, var(--raised0) 92%, var(--tint));
+  --line: color-mix(in srgb, var(--line0) 87%, var(--tint));
+  --track: color-mix(in srgb, var(--line0) 87%, var(--tint));
   --mark: color-mix(in srgb, var(--tint) 55%, var(--muted));
   background-color: var(--fill);
 }
