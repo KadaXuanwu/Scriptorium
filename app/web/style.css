@@ -310,6 +310,11 @@ textarea:focus, input:focus { border-color: var(--accent); outline: none; }
    workerCard): a grey glow from the bottom left, with dots. A paused worker keeps its ground; a disabled worker's
    is grey and weaker, as the rest of its card is. */
 .worker { --ground: var(--accent); --ground-dots: 16%; }
+/* The card's parts let the ground through a little, so they take its tint and its pattern goes on under them: a part
+   with a full fill of its own would cut a grey hole into the ground. `:where` keeps a control's own looks (a primary
+   button, a cross, a project's mark) above this. */
+.worker :where(select, button, .badge), .worker :is(.seg, .slot.now) { background-color: color-mix(in srgb, var(--raised) 55%, transparent); }
+.worker .seg .on { background-color: color-mix(in srgb, var(--card) 75%, transparent); }
 .worker.disabled { --ground: var(--muted); --ground-dots: 9%; }
 .worker:not(.passive) {
   position: relative;
