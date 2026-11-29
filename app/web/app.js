@@ -515,7 +515,7 @@ function questionCard(asked) {
   const tag = questionTags[q.kind] + (q.kind === 'followup' && q.size ? ` · size ${esc(q.size)}` : '');
   const card = `question:${q.key}`;
   return `<article class="card question${q.blocking ? ' blocking' : ''}${busyClass(card)}"${busyAttr(card)}>${q.banner || ''}
-    <div class="question-head"><span class="tag">${tag}</span>${mark()}<a href="${esc(q.url)}" target="_blank">${esc(q.title)}</a></div>
+    <div class="question-head">${mark()}<span class="tag">${tag}</span><a href="${esc(q.url)}" target="_blank">${esc(q.title)}</a></div>
     <div class="text ask">${markdown(q.question)}</div>${details}
     <textarea data-key="${key}" rows="2" placeholder="${q.kind === 'followup' ? 'Your answer. &quot;No&quot; drops it.' : 'Your answer'}"></textarea>
     <div class="buttons"><button data-default="${key}">Accept default</button><button class="primary" data-answer="${key}">Send answer</button></div></article>`;
