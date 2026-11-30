@@ -637,10 +637,12 @@ details .text { margin-bottom: 12px; font-size: 14px; color: var(--muted); }
   z-index: -1;
   border-radius: inherit;
   background: var(--art) center / cover no-repeat;
-  opacity: 0.2;
+  opacity: 0.15;
   filter: saturate(0.85);
   --edge: rgb(0 0 0 / 0.3);
-  mask-image: linear-gradient(90deg, var(--edge), #000 100px, #000 calc(100% - 100px), var(--edge)), linear-gradient(var(--edge), #000 100px, #000 calc(100% - 100px), var(--edge));
+  /* The band is a share of the card, so a phone's narrow card shows as much of the picture as a wide one. */
+  --band: min(100px, 20%);
+  mask-image: linear-gradient(90deg, var(--edge), #000 var(--band), #000 calc(100% - var(--band)), var(--edge)), linear-gradient(var(--edge), #000 var(--band), #000 calc(100% - var(--band)), var(--edge));
   mask-composite: intersect;
   pointer-events: none;
 }
