@@ -146,7 +146,8 @@ nav a.active { background: color-mix(in srgb, var(--accent) 14%, transparent); c
 main { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); }
 .view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .view[hidden] { display: none; }
-.view > header { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; padding: 14px 28px 8px; }
+/* As much room above the title's line as under it, so the buttons stand in the middle of the bar the list scrolls under. */
+.view > header { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; padding: 11px 28px; }
 /* The title's line is as high as a button (36px) on every tab, with or without buttons beside it: the title and the
    list under it then stand at the same height on every tab, and nothing moves at a change of tab. */
 .view > header h1 { min-height: 36px; display: flex; align-items: center; }
@@ -395,9 +396,27 @@ textarea:focus, input:focus { border-color: var(--accent); outline: none; }
 @property --glow-x { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
 @property --glow-y { syntax: '<percentage>'; inherits: false; initial-value: 100%; }
 /* `--at` is where the clock puts the motion (app.js, workerCard); 36s is a whole count of the arrows' turns. */
-.worker.active.running:not(.passive)::before { animation: ground-run calc(36s / 11) linear var(--at, 0s) infinite; }
+.worker.active.running:not(.passive)::before { animation: ground-run calc(36s / 13) linear var(--at, 0s) infinite; }
 .worker.active.passive.running { animation: ground-drift 36s ease-in-out var(--at, 0s) infinite; }
+/* A passive worker's dots brighten and dim in soft diagonal waves that cross the card: a third mask layer, a 216px
+   tile with two waves on its diagonal, so a shift of one tile's width has no seam. Brighter at the crest than the
+   still dots, dimmer between. */
+.worker.active.passive.running::before {
+  opacity: 0.32;
+  -webkit-mask-image: radial-gradient(circle, #000 1.1px, transparent 1.6px), linear-gradient(90deg, #000, rgb(0 0 0 / 0.5)), linear-gradient(45deg, rgb(0 0 0 / 0.3), #000 25%, rgb(0 0 0 / 0.3) 50%, #000 75%, rgb(0 0 0 / 0.3));
+  mask-image: radial-gradient(circle, #000 1.1px, transparent 1.6px), linear-gradient(90deg, #000, rgb(0 0 0 / 0.5)), linear-gradient(45deg, rgb(0 0 0 / 0.3), #000 25%, rgb(0 0 0 / 0.3) 50%, #000 75%, rgb(0 0 0 / 0.3));
+  -webkit-mask-size: 18px 18px, auto, 216px 216px;
+  mask-size: 18px 18px, auto, 216px 216px;
+  -webkit-mask-position: 0 0, 0 0, 0 0;
+  mask-position: 0 0, 0 0, 0 0;
+  -webkit-mask-repeat: repeat;
+  mask-repeat: repeat;
+  -webkit-mask-composite: source-in, source-in;
+  mask-composite: intersect, intersect;
+  animation: dot-wave calc(36s / 4) linear var(--at, 0s) infinite;
+}
 @keyframes ground-run { to { -webkit-mask-position: 18px 0, 0 0; mask-position: 18px 0, 0 0; } }
+@keyframes dot-wave { to { -webkit-mask-position: 0 0, 0 0, 216px 0; mask-position: 0 0, 0 0, 216px 0; } }
 @keyframes ground-drift {
   33% { --glow-x: 100%; --glow-y: 70%; }
   66% { --glow-x: 40%; --glow-y: 0%; }
@@ -827,9 +846,9 @@ button.x .i { width: 16px; height: 16px; }
 .worker.disabled .worker-head > button.x { --ground: color-mix(in srgb, var(--fill), var(--bg)); }
 :is(.worker-head, .account-head) > button.x:hover { background: color-mix(in srgb, var(--bad) 12%, var(--ground)); }
 @media (pointer: coarse) { :is(.worker-head, .account-head) > button.x { top: -9px; right: -9px; width: 30px; height: 30px; min-height: 30px; } }
-/* Room for that cross above the first row of cards: the pane starts higher by what it adds, so the cards stay where
-   they were. */
-.pane:has(> .grid) { margin-top: -6px; padding-top: 8px; }
+/* Room for that cross above the first row of cards. The pane does not start higher to make it: the cards scrolled
+   under the header then stood 2px under its buttons. */
+.pane:has(> .grid) { padding-top: 8px; }
 #ask-fields[hidden], #ask-yes[hidden], #ask-also[hidden] { display: none; }
 #ask-fields { margin: -6px 0 18px; }
 #ask label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
@@ -962,7 +981,7 @@ body.offline .view button, body.offline .view select, body.offline .view textare
   .brand strong, #stamp { display: none; }
   nav a { position: relative; flex-direction: column; gap: 3px; padding: 10px 2px; font-size: 11px; }
   nav a .count:not(:empty) { position: absolute; top: 2px; left: calc(50% + 6px); margin: 0; min-width: 18px; padding: 0 5px; font-size: 11px; line-height: 18px; }
-  .view > header { padding: 12px 20px 8px; }
+  .view > header { padding: 10px 20px; }
   .pane { padding: 2px 20px 24px; }
   #offline, #notice { margin: 12px 20px 0; }
 }
@@ -980,7 +999,7 @@ body.offline .view button, body.offline .view select, body.offline .view textare
   .brand { display: none; }
   nav a { flex: 1; }
   h1 { font-size: 20px; }
-  .view > header { padding: 8px 10px 6px; }
+  .view > header { padding: 7px 10px; }
   .pane { padding: 2px 10px 20px; scrollbar-gutter: auto; }
   .split, .split.wide { display: block; overflow-y: auto; overscroll-behavior: contain; }
   .split > .pane, .split > .pane + .pane { overflow: visible; padding: 2px 10px 4px; }
