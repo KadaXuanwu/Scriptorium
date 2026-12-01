@@ -69,7 +69,8 @@ one line what you do with it (`**Worker 1:** Read. Moving the check to the serve
 
 Your coding tool may compact your context when it grows large: the checkpoint's commit and `progress.json` are what
 you find again after it. It keeps the job's message and not this playbook, so that message names the keys of
-`progress.json`: write no others.
+`progress.json`: write no others. If `progress.json` says that you opened the PR, the job is done: end the run now, with
+no check, test or edit again.
 
 **Comment note.** `comments.md` in the queue folder means the owner commented on the ticket or the job's PR, and the run
 has not read it. While a run works, the worker script checks every 2 minutes and writes the note, with each place and
@@ -162,6 +163,9 @@ the model you ran on, read `PLAYBOOK-limit.md`.
      or Done asked for (finish it, or file the rest: Hold or merge), the feature's own edge cases, or polish nobody asked
      for. Each `###` under it, the rest of Done too (Hold or merge), follows `PLAYBOOK-followup.md`: read it before you
      write one.
+
+   After `gh pr create`, write `progress.json` and end the run in the same turn. A comment on the PR comes back as a
+   new job (step 8).
 
 **Answered job** (step 8) and **Rebase job** (step 9): when your job is one of them, read `PLAYBOOK-jobs.md`.
 
