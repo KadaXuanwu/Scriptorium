@@ -298,7 +298,7 @@ function Get-Accounts {
 # mapping. It names a model of the default provider, so a worker on another coding tool leaves it. `passive` is the
 # worker's own only (docs/QUEUE.md, A passive worker): the page's Config sets it there.
 function Get-RunSettings([int] $worker) {
-    $settings = @{ model = $null; configDir = $null; sizes = $null; ghConfigDir = $null; passive = $false }
+    $settings = @{ model = $null; configDir = $null; sizes = $null; ghConfigDir = $null; passive = $false; name = "Worker $worker" }
     $json = Read-Settings
     if (-not $json) {
         return $settings
@@ -318,6 +318,10 @@ function Get-RunSettings([int] $worker) {
         }
     }
     $settings.passive = [bool]($own -and $own.passive -eq $true)
+    # The name the page shows (app/state.ps1, Set-WorkerName): the run's session carries it.
+    if ($own -and $own.name) {
+        $settings.name = [string]$own.name
+    }
     $entry = Get-Accounts | Where-Object { $_.Uses -contains "worker:$worker" } | Select-Object -First 1
     if ($entry) {
         $settings.configDir = $entry.ConfigDir
@@ -1306,7 +1310,7 @@ function Invoke-Worker($job, [string] $log, $paused) {
     $runCap = Get-RunCap (Read-Models) (Get-ProviderConfig $config $isDefault)
     $run = @{
         Prompt = $prompt; Session = $session; Model = $model; Effort = $effort; Advisor = $advisor
-        CompactAt = $compactAt; Cap = $runCap; Login = [string]$configDir
+        CompactAt = $compactAt; Cap = $runCap; Login = [string]$configDir; Name = [string]$settings.name
         # The base's commands, the project's and the plugins', then the tool rules in the provider's own syntax.
         Commands = @(Get-RunCommands $config $given); Tools = @(Get-RunTools $config $given); McpServers = $given.McpServers
         # The playbooks, the project's rules and the usage warning stay in the clone.

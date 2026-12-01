@@ -247,6 +247,7 @@ A hook that throws on a log never loses a run's end: the run then counts as one 
 | `CompactAt` | the context size at which the run compacts, 0 for none |
 | `Cap` | the cap of one run, 0 for none, in the unit that the provider's README names for `runCap` |
 | `Login` | the folder of the account's login, `''` for the command-line login |
+| `Name` | the worker's name on the page ("Worker 2" when the owner gave none), for a provider that names its sessions |
 | `Commands` | the commands the run may start without asking, each by how it starts: `git`, `gh`, `unity command` |
 | `Tools` | the older form: tool rules in the provider's own syntax, from `allowedTools` in `scriptorium.json` and from the plugins' `AllowedTools`. A provider leaves out a rule it cannot read, and takes its own rules from its settings as well (Its own settings, below) |
 | `McpServers` | the plugins' MCP servers by name. The provider gives the run these and no other, and allows each one's tools |

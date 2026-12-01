@@ -148,7 +148,7 @@ function Get-WorkerSettings($settings, [string] $id) {
 }
 
 # The register with worker $id's name on the page (`workers.<id>.name`), trimmed; '' takes it away (the page then
-# shows "Worker <id>"). Only the page shows it: comments and pushes keep the number.
+# shows "Worker <id>"). The page and the run's session show it: comments and pushes keep the number.
 function Set-WorkerName($settings, [string] $id, [string] $name) {
     $name = $name.Trim()
     if ($name.Length -gt 30 -or $name -match '[\x00-\x1f]') {
