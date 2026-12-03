@@ -139,8 +139,13 @@ while ($true) {
         Set-GitHubIdentity
         # Worker PRs in this repo and in every other repo an open ticket names with a `repo:<Name>` label
         # (PLAYBOOK-repo.md). The parentheses unroll the list Windows PowerShell's ConvertFrom-Json passes on as one object.
-        $labels = ((((& gh issue list --state open --limit 500 --json labels -R $slug) -join "`n") | ConvertFrom-Json) |
-            ForEach-Object { $_.labels } | ForEach-Object { $_.name })
+        $issues = @((((& gh issue list --state open --limit 500 --json number,labels -R $slug) -join "`n") | ConvertFrom-Json) |
+            ForEach-Object { $_ })
+        $labels = @($issues | ForEach-Object { $_.labels } | ForEach-Object { $_.name })
+        $ticketLabels = @{}
+        foreach ($issue in $issues) {
+            $ticketLabels[[int]$issue.number] = @($issue.labels | ForEach-Object { $_.name })
+        }
         $repos = @(@($slug) + @($labels | Where-Object { $_ -like 'repo:*' } |
             ForEach-Object { "$($slug.Split('/')[0])/$($_.Substring(5))" }) | Sort-Object -Unique)
         $prs = @()
@@ -195,6 +200,16 @@ while ($true) {
                 & gh pr edit $pr.number --remove-label needs-owner -R $where | Out-Null
                 Add-Content $log "$(Get-Date -Format s) away: $where#$($pr.number) back to its worker (retry)" -Encoding utf8
                 $changed = $true
+            }
+            # A run that opened its PR without `--label worker:<id>`: the ticket's label goes on the PR, else it waits forever.
+            $owner = Get-MissingWorkerLabel $names $ticketLabels[$ticket]
+            if ($owner) {
+                & gh pr edit $pr.number --add-label $owner -R $where | Out-Null
+                if ($LASTEXITCODE -eq 0) {
+                    $names = @($names) + $owner
+                    Add-Content $log "$(Get-Date -Format s) $owner from its ticket, $where#$($pr.number)" -Encoding utf8
+                    $changed = $true
+                }
             }
             if (-not ($names | Where-Object { $_ -like 'worker:*' }) -or
                 ($names | Where-Object { @('needs-rebase', 'needs-owner', 'answered') -contains $_ })) {

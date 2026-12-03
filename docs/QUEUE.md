@@ -68,7 +68,7 @@ involved.
 | `size:S` / `M` / `L` | How much usage it will take, the front desk's estimate (a follow-up's: the run that writes it). None counts as M. It picks the pick-up limit only (Dispatching) |
 | `complexity:*` | How hard it is to get right, the front desk's call (a follow-up's: the run that writes it, never its ticket's). It picks the model (Models). None counts as medium. Independent of size: a one-line core rule can be high and S, a rename across fifty files low and L |
 | `repo:<Name>` | The work happens in the owner's repo `<Name>` ([PLAYBOOK-repo.md](../playbook/PLAYBOOK-repo.md)); it counts as an area |
-| `worker:N` | Claimed by that worker, until its PR merges and closes the ticket |
+| `worker:N` | Claimed by that worker, until its PR merges and closes the ticket. The merger merges only a PR with it; a PR without it takes its ticket's (`Get-MissingWorkerLabel` in [project.ps1](../project.ps1)) |
 | `needs-owner` | Waits on the owner. On a ticket: a worker's question (nothing could be built), or a stuck run; removing it hands it back. On a PR: held for questions, or a run that could not finish. Never a way to keep a ticket for later: park it (no priority) or give it a `Blocked by` line. While the owner is away, the merger takes it off again (No blocking) |
 | `answered` | On a PR: the owner answered a held PR, or the merger found an owner's comment without 👀 or a question without a banner picture. Its worker applies them, then it merges |
 | `needs-rebase` | On a PR: it conflicts with main; its worker rebases it |

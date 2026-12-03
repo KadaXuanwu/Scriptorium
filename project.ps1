@@ -395,6 +395,15 @@ function Test-TicketBranch([string] $branch) {
     return $branch -cmatch '^t\d+$'
 }
 
+# The `worker:N` label that a ticket's PR lacks: its ticket's, when the PR has none (a run that opened it without
+# `--label`). The merger adds it, so the PR merges and its worker gets its rebases and answers. Else ''.
+function Get-MissingWorkerLabel([string[]] $prLabels, [string[]] $ticketLabels) {
+    if (@($prLabels | Where-Object { $_ -like 'worker:*' }).Count) {
+        return ''
+    }
+    return [string](@($ticketLabels | Where-Object { $_ -like 'worker:*' }) | Select-Object -First 1)
+}
+
 # Whether a process's command line runs $script (worker.ps1, merge.ps1, server.ps1) for this project. The path as a
 # whole argument: another project, a path that starts with this one, or a queue from before -Project never matches.
 # conhost passes a path with no space on without its quotes, so the quotes are optional.

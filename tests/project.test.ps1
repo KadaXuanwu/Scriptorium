@@ -17,6 +17,11 @@ Assert-Equal (Test-TicketBranch 'providers') $false 'the owner''s own branch'
 Assert-Equal (Test-TicketBranch 't12-fix') $false 'a branch that starts like a ticket''s'
 Assert-Equal (Test-TicketBranch 'shots-t12') $false 'a ticket''s pictures'
 Assert-Equal (Test-TicketBranch '') $false 'no branch'
+# A PR without a worker label takes its ticket's, so the merger does not skip it.
+Assert-Equal (Get-MissingWorkerLabel @() @('P1', 'worker:2')) 'worker:2' 'a PR without its ticket''s worker label'
+Assert-Equal (Get-MissingWorkerLabel @('worker:2') @('worker:2')) '' 'a PR that has its label'
+Assert-Equal (Get-MissingWorkerLabel @('answered') @('P1')) '' 'a ticket handed back, with no worker'
+Assert-Equal (Get-MissingWorkerLabel @() $null) '' 'a ticket that is not open'
 
 # A process is this project's only by its whole -Project argument: never another project, a path that starts with this
 # one, or a queue from before -Project. A task's process has no quotes around a path with no space.
