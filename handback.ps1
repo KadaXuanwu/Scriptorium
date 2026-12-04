@@ -17,6 +17,18 @@ function Test-HandBack($end, [string] $kind, [long] $resetsAt, [long] $fullUntil
     return $fullUntil -gt $far -and ($end.AtLimit -or $resetsAt -gt $far)
 }
 
+# The window that the plan's refusal says is used up, where the account's reading does not show it: the refusal names
+# a reset ($resetsAt, 0 for none) more than a minute after the reading's full windows end ($fullUntil). It is the
+# shortest of the account's windows ($seconds: each one's length by its name, shortest first) that is as long as the
+# wait: a shorter one would reset sooner. '' when the reading shows the limit, and with no window that long.
+# The minute: a refusal's words and a report name the same reset some seconds apart.
+function Get-HandBackWindow($seconds, [long] $resetsAt, [long] $fullUntil, [long] $now) {
+    if ($resetsAt -le $now -or $fullUntil + 60 -ge $resetsAt) {
+        return ''
+    }
+    return [string](@($seconds.Keys) | Where-Object { [long]$seconds[$_] -ge $resetsAt - $now } | Select-Object -First 1)
+}
+
 # Puts what the checkout $dir holds of a ticket's run on the ticket's branch $branch on GitHub: every change that is
 # not committed, as one commit with $message, and every commit that is not pushed. Returns the commit that GitHub's
 # branch then holds, '' when the ticket has no work (no branch on GitHub and nothing to push). Throws when the work is

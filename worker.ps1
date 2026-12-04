@@ -478,9 +478,10 @@ function Read-AllUsage {
 }
 
 # Shared with the other workers of every project of the PC and with the pages, per account (budget.ps1, Save-Reading).
-function Save-Usage([string] $account, $usage) {
+# -Live: the reading is the account's state now, a probe's (budget.ps1, Merge-Usage).
+function Save-Usage([string] $account, $usage, [switch] $Live) {
     $usage.email = Get-LoginEmail $account
-    Save-Reading $usageFile $account $usage
+    Save-Reading $usageFile $account $usage ([bool]$Live)
 }
 
 # The account's record that a window of some models is used up until its reset (limits.ps1, Test-WindowOut), from a
@@ -518,7 +519,7 @@ function Get-FreshUsage([string] $configDir, [int] $maxAge = 1800) {
         }
         return $stored
     }
-    Save-Usage $account $reply.usage
+    Save-Usage $account $reply.usage -Live
     return $reply.usage
 }
 
@@ -1427,7 +1428,7 @@ function Invoke-Worker($job, [string] $log, $paused) {
         try {
             $reply = Invoke-Probe $configDir
             if ($reply -and $reply.usage) {
-                Save-Usage $account $reply.usage
+                Save-Usage $account $reply.usage -Live
             }
         } catch {
             Write-Log "usage error: $_"
@@ -1595,6 +1596,20 @@ function Suspend-Job($job, $end) {
             $account = Get-Account $end.ConfigDir
             Save-Budget (Get-Budget $account (Read-AllUsage)[$account])
             $fullUntil = Get-FullUntil $script:budget
+            # The plan refused the run and named a reset that the account's reading does not show (a probe that
+            # failed, a report behind its own limit): the refusal is the newer fact. Where the ticket would go back
+            # for it, the window that long is saved as used up until then (Get-HandBackWindow), so no worker on the
+            # account takes the ticket again.
+            # shortcut: the account's next probe replaces that record. A report that still shows room then lets the
+            # account take the ticket and hand it back once more, once for each such probe; keep the record until
+            # its reset if a tool is seen to report that late.
+            $refusedUntil = if ($end.Limited) { [long]$end.ResetsAt } else { 0 }
+            $window = Get-HandBackWindow $WindowSeconds $refusedUntil $fullUntil (Get-Now)
+            if ($window -and (Test-HandBack $end ([string]$job.Kind) $resetsAt $refusedUntil (Get-Now) $hours)) {
+                Save-Usage $account @{ at = (Get-Now); $window = @{ used = 1.0; resetsAt = $refusedUntil; at = (Get-Now) } } -Live
+                Write-Log "$account refuses until $(Format-Time $refusedUntil), which its reading does not show: $($WindowTitles[$window]) is saved as used up"
+                $fullUntil = $refusedUntil
+            }
             if ((Test-HandBack $end ([string]$job.Kind) $resetsAt $fullUntil (Get-Now) $hours) -and (Send-Back $job $fullUntil $hours)) {
                 return
             }

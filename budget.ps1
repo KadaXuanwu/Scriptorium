@@ -22,18 +22,24 @@ function Get-Pace([double] $room, [long] $left) {
 # early, and the window keeps its reset time. A reading with the same reset and a lower share therefore replaces the
 # stored one (it once did not, and the page showed the old window for hours). So a caller saves only a reading that is
 # new to it (Get-ReadingKey).
+# Not for a reading that is the account's state now ($live: a probe's, and the worker's own record of a refusal): it
+# replaces each window of the whole account that it carries, one with a later reset too. A tool's reset can move
+# earlier. Seen: the stored week had a reset a day later than the one the tool named afterwards; a probe's reading with
+# the earlier reset was dropped as the older one, the stored week stayed unused, and the workers ran into the plan's
+# limit.
 # A window of some models too (limits.ps1, $ModelWindows): only runs on its models carry it, so it stays from the last
 # such run until a newer reading. One that is used up (1 or more: the plan refused its models, worker.ps1,
 # Save-WindowOut) stays until its reset, or a refused start would give its ticket back to the account every poll. A
 # kept window takes the new one's read time (`at`): it was read again. The queue app shows it (Accounts).
-function Merge-Usage($stored, $new) {
+function Merge-Usage($stored, $new, [bool] $live = $false) {
     if (-not $stored -or [string]$stored.email -ne [string]$new.email) {
         return $new
     }
     foreach ($window in @($WindowSeconds.Keys) + @($ModelWindows.Keys)) {
         $old = $stored.$window
         $now = $new.$window
-        if ($old -and (-not $now -or [long]$old.resetsAt -gt [long]$now.resetsAt -or
+        $further = [long]$old.resetsAt -gt [long]$now.resetsAt -and ($ModelWindows.Contains($window) -or -not $live)
+        if ($old -and (-not $now -or $further -or
                 ($ModelWindows.Contains($window) -and [long]$old.resetsAt -eq [long]$now.resetsAt -and
                     [double]$old.used -ge 1 -and [double]$old.used -gt [double]$now.used))) {
             $new[$window] = if ($now -and $now.at) { @{ used = [double]$old.used; resetsAt = [long]$old.resetsAt; at = [long]$now.at } } else { $old }
@@ -114,12 +120,13 @@ function Read-RecordFile([string] $file) {
 # Saves an account's reading ($usage, with its login's `email`) in the PC's usage file, which the workers of every
 # project and the pages share. Under the lock of the accounts' records (pc.ps1, 'Usage') and written whole
 # (Save-JsonFile): two workers that saved in the same second once tore the file, and every worker then failed each poll.
-function Save-Reading([string] $file, [string] $account, $usage) {
+# $live: the reading is the account's state now (Merge-Usage).
+function Save-Reading([string] $file, [string] $account, $usage, [bool] $live = $false) {
     $lock = Enter-PcLock 'Usage'
     try {
         $all = Read-RecordFile $file
         # Merge-Usage changes $usage itself, so the caller's reading is the account's newest too.
-        $all[$account] = Merge-Usage $all[$account] $usage
+        $all[$account] = Merge-Usage $all[$account] $usage $live
         Save-JsonFile $file $all
     } finally {
         Exit-PcLock $lock

@@ -157,7 +157,9 @@ More rules:
   on what that run used.
   Each reading keeps the
   login's email; when a login folder is signed in to another account, its reading counts as none. A save keeps a window
-  from the stored reading where that one has a later reset. A share can fall before its reset (a limit that was reset
+  from the stored reading where that one has a later reset: a reading from a run's log may be an older event. A
+  probe's reading is the account's state now, so it replaces each window of the whole account that it carries, one
+  with a later reset too: a tool's reset can move earlier. A share can fall before its reset (a limit that was reset
   early), so a lower reading of the same window replaces the stored one; only a used-up window of some models stays
   until its reset (A model's limit). A run that waits on a long task has only an old reading in its log: its worker
   saves a reading only when the log has a new one (`Get-ReadingKey` in [budget.ps1](../budget.ps1)).
@@ -420,6 +422,12 @@ Any worker whose account has room then starts the ticket fresh from that branch 
   away. A dispatcher reads only the windows: without a full one, this account's workers would take the ticket again
   at once and be refused again. That run is held as before. So is a run at a ceiling that a usage guard keeps under
   the stop line: the guard's reserve shrinks toward the reset, and the account has room again long before it.
+- **The plan's refusal counts as a reading.** A refusal can name a reset that the account's reading does not show: a
+  probe failed, or the tool's report is behind its own limit. Where the ticket would go back for that reset, the
+  script saves the shortest of the account's windows that is as long as the wait as used up until then
+  (`Get-HandBackWindow` in [handback.ps1](../handback.ps1)), and hands the ticket back. The account's next probe
+  replaces that record. If the report still shows room then, the account takes the ticket and hands it back once
+  more.
 - **A stop line under 100 % hands back cleanly.** The run then ends at its checkpoint, with its work pushed and its
   handoff comment, before the plan refuses it. At 100 % the plan's limit cuts the run off where it is, and the script
   pushes what the checkout holds.

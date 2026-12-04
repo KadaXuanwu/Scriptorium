@@ -357,6 +357,12 @@ Each was seen with a provider on a real queue.
   with a comment on the ticket and a push to the owner. A provider's sources, best first: a usage reading in the
   run's log (`ReadUsage`, `RefusedResetsAt`), the refusal's own words (`ReadRun`, `ResetsAt`), then the probe. Give
   each one that the tool has: the probe alone fails with the report it reads.
+- **A reset can move earlier.** A tool's report can name a reset for a window and later an earlier one for the same
+  window. The base keeps a stored window with a later reset against a reading from a run's log (`ReadUsage`), which
+  may be an old event. Seen: it did so against a probe's reading too, kept an unused week for a day while the tool
+  reported that week as used up, and the workers ran into the plan's limit. A probe's reading now replaces the stored
+  windows of the whole account (`Merge-Usage` in `budget.ps1`). So give each window in `ReadProbe` as the tool
+  reports it at that moment, a used-up one too, and leave out a window that the report does not carry.
 - **A long window holds a ticket for long.** A large ticket starts just under the window's stop line, the limit ends
   its run, and the held run keeps its ticket and its areas until that window resets, which can be days. The owner's
   guard is the project's `handBack` ([QUEUE.md](QUEUE.md), The usage limit): the ticket goes back to the queue. Say so
