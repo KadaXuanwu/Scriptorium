@@ -33,6 +33,20 @@ foreach ($mark in 'LoggedOut', 'Stopped') {
 }
 Assert-Equal (& $case @{ Limited = $true; ModelOut = 'deep' } 'ticket' 9000 9000 2) $false 'a model''s window'
 
+# Get-HandBackWindow: the window that a refusal's reset says is used up, where the reading does not show it. $now is
+# 1000; the windows are 5 hours and a week.
+$lengths = [ordered]@{ short = 18000; long = 604800 }
+$case = { param($resetsAt, $fullUntil) Get-HandBackWindow $lengths $resetsAt $fullUntil 1000 }
+Assert-Equal (& $case 437000 0) 'long' 'a reset days away with no full window in the reading: the week'
+Assert-Equal (& $case 437000 9000) 'long' 'the same with the short window full: the week is not shown'
+Assert-Equal (& $case 9000 0) 'short' 'a reset hours away: the short window'
+Assert-Equal (& $case 437000 436998) '' 'the reading shows the limit, its reset two seconds apart'
+Assert-Equal (& $case 437000 500000) '' 'the reading shows the account full for longer'
+Assert-Equal (& $case 0 0) '' 'a refusal that names no reset'
+Assert-Equal (& $case 900 0) '' 'a reset that is past'
+Assert-Equal (& $case 2000000 0) '' 'no window is that long'
+Assert-Equal (Get-HandBackWindow ([ordered]@{}) 437000 0 1000) '' 'a provider with no windows'
+
 # Save-TicketWork, on a copy of a repo with a bare remote. git with a fixed author and no word on the console.
 function Run-Git([string] $dir) {
     $ErrorActionPreference = 'Continue'

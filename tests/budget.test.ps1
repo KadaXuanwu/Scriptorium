@@ -225,6 +225,19 @@ Assert-Near $merged.long.used 0.59 'each window is judged alone'
 Assert-Near (Merge-Usage $stored (New-Reading 'a@x' 0.9 500 0.58 9000)).short.used 0.15 'a reading from before the reset does not replace the stored one'
 Assert-Near (Merge-Usage $stored (New-Reading 'b@x' 0.04 1000 0.1 9000)).short.used 0.04 'another login replaces the stored reading'
 Assert-Near (Merge-Usage $null (New-Reading 'a@x' 0.04 1000 0.1 9000)).short.used 0.04 'nothing stored: the new reading'
+# A probe's reading is the account's state now: it replaces a stored window with a later reset too. Seen: the stored
+# week was unused, with a reset a day later than the one the tool named afterwards; the probe's reading of the used-up
+# week was dropped as the older one.
+$stale = (New-Reading 'a@x' 0.06 1000 0.0 9900) | ConvertTo-Json | ConvertFrom-Json
+$merged = Merge-Usage $stale (New-Reading 'a@x' 0.0 0 1.0 9000) $true
+Assert-Near $merged.long.used 1.0 'a probe''s reading replaces a stored window with a later reset'
+Assert-Same ([long]$merged.long.resetsAt) 9000 'with the reset that the probe names'
+Assert-Near $merged.short.used 0.0 'a window that the probe gives as not counted replaces the stored one too'
+Assert-Near (Merge-Usage $stale (New-Reading 'a@x' 0.0 0 1.0 9000)).long.used 0.0 'a reading from a run''s log does not: it may be an old event'
+# The worker's record of a refusal carries one window (worker.ps1, Suspend-Job): it wins, and the others stay.
+$merged = Merge-Usage $stale @{ email = 'a@x'; long = @{ used = 1.0; resetsAt = 9000 } } $true
+Assert-Near $merged.long.used 1.0 'a record of one window replaces that window'
+Assert-Near $merged.short.used 0.06 'a window that the reading does not carry stays'
 
 # The limit of the deep model: only runs on the deep model carry its window, so a reading without it (an the main model run, a probe) keeps the stored
 # one. From the stop line the account has no the deep model until the reset.
@@ -271,6 +284,10 @@ Assert-Near (Merge-Usage $stored $new)[$deep].used 0.05 'a deep window that was 
 $new = New-Reading 'a@x' 0.2 1000 0.5 9000
 $new.at = 5000
 Assert-Same ([long](Merge-Usage $stored $new)[$deep].at) 100 'a reading without the deep window keeps its old read time'
+# A probe's reading replaces only the windows of the whole account: a deep window with a later reset stays.
+$stored.$deep.resetsAt = 9900
+$new[$deep] = @{ used = 0.05; resetsAt = 9000; at = 5000 }
+Assert-Near (Merge-Usage $stored $new $true)[$deep].used 0.71 'a probe keeps a deep window with a later reset'
 
 # Get-Advisor (docs/QUEUE.md, Models): the advisor for medium, high and review runs (review: a project's own
 # complexity) on another model, while the account has the deep model; none for low, for design (the deep model's own run) and at the limit of the deep model.

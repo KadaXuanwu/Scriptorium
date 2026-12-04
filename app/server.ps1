@@ -1043,7 +1043,7 @@ function Invoke-Action($request) {
                 if ($usage) {
                     $login = Invoke-Provider 'GetLogin' @{ Login = [string]$entry.configDir }
                     $usage.email = if ($login) { [string]$login.Email } else { '' }
-                    Save-Reading (Join-Path $PcDir 'usage.json') $(if ($entry.configDir) { [string]$entry.configDir } else { 'default' }) $usage
+                    Save-Reading (Join-Path $PcDir 'usage.json') $(if ($entry.configDir) { [string]$entry.configDir } else { 'default' }) $usage $true
                 }
             } catch {
                 Write-AppLog "the reading of ${name}'s ping: $_"

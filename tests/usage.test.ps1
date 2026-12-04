@@ -43,7 +43,8 @@ function Invoke-Probe {
     }
     return @{ usage = @{ at = $script:now; w = @{ used = $script:probed } }; answered = $true; kind = ''; text = '' }
 }
-function Save-Usage([string] $account, $usage) {
+function Save-Usage([string] $account, $usage, [switch] $Live) {
+    $script:live = [bool]$Live
     $usage.email = 'a@b'
     $script:stored[$account] = $usage
 }
@@ -54,6 +55,7 @@ try {
     # The first look of a run probes, saves the reading for the account and shows it on the worker's card.
     Update-Usage 'log' 'default'
     Assert-Equal "$probes $($stored.default.w.used) $shown" '1 0.5 0.5' 'the first look probes'
+    Assert-Equal $live $true 'a probe''s reading is saved as the account''s state now'
     # The watch looks more often than a probe is due.
     $now += 30
     Update-Usage 'log' 'default'
