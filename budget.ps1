@@ -24,8 +24,8 @@ function Get-Pace([double] $room, [long] $left) {
 # new to it (Get-ReadingKey).
 # Not for a reading that is the account's state now ($live: a probe's, and the worker's own record of a refusal): it
 # replaces each window of the whole account that it carries, one with a later reset too. A tool's reset can move
-# earlier. Seen: the stored week had a reset a day later than the one the tool named afterwards; a probe's reading with
-# the earlier reset was dropped as the older one, the stored week stayed unused, and the workers ran into the plan's
+# earlier. Seen: the stored week was unused, with a reset a day later than the one the tool then named for that week,
+# used up; the probe's reading was dropped as the older one. A run had started on the stored week and met the plan's
 # limit.
 # A window of some models too (limits.ps1, $ModelWindows): only runs on its models carry it, so it stays from the last
 # such run until a newer reading. One that is used up (1 or more: the plan refused its models, worker.ps1,
