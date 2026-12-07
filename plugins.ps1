@@ -70,6 +70,9 @@ function Test-ProviderModels([string] $name, [string] $file) {
         if ("$seconds" -notmatch '^\d+(\.\d+)?$' -or [double]$seconds -le 0) {
             throw "${where}: the window $($window.Name) needs seconds above 0, not '$seconds'"
         }
+        if ($window.Value.apart -and -not $window.Value.models) {
+            throw "${where}: the window $($window.Name) is apart, so it needs models"
+        }
     }
 }
 

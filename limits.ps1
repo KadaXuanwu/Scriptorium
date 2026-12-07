@@ -8,9 +8,13 @@
 # provider that has no usage reading: its workers run until the plan refuses.
 # The windows of the whole account, shortest first: each one's length in seconds.
 $WindowSeconds = [ordered]@{}
-# The windows of some models only: each one's @{ models (a wildcard of model names); after (the pick a job goes on
-# with when the window is used up, or '') }. One that is used up stops its models, not the account.
+# The windows of some models only, shortest first: each one's @{ models (a wildcard of model names); apart; seconds }.
+# One that is used up stops its models, not the account. Several can hold the same models (a 5 hours and a week): a run
+# on them needs every one. `apart`: the account's windows do not hold its models, which are a second group of the
+# account (docs/QUEUE.md, A second group).
 $ModelWindows = [ordered]@{}
+# Each window's `after` as models.json gives it: a pick, or one for each complexity (Get-After).
+$WindowAfter = @{}
 # Every window's name on the page.
 $WindowTitles = @{}
 # The stop line: the share of a window where the workers stop, unless the account sets its own (`stopAt`, queue app,
@@ -34,10 +38,11 @@ $LongWindow = ''
 # Reads the provider's windows into the tables above. Each window: `seconds`, and where it has them `title`, `stopAt`
 # (else 1), `pickUp` (@{ S; M; L } for sizes; without it the shortest window of the whole account has $BasePickUp, when it is not the
 # only one),
-# `keep` (it holds the kept share), `models` and `after`.
+# `keep` (it holds the kept share), `models`, `apart` and `after`.
 function Set-Windows($windows) {
     $script:WindowSeconds = [ordered]@{}
     $script:ModelWindows = [ordered]@{}
+    $script:WindowAfter = @{}
     $script:WindowTitles = @{}
     $script:DefaultStopAt = @{}
     $script:DefaultPickUp = @{}
@@ -55,8 +60,9 @@ function Set-Windows($windows) {
             }
             $script:DefaultPickUp[$name] = $limits
         }
+        $script:WindowAfter[$name] = $window.after
         if ($window.models) {
-            $script:ModelWindows[$name] = @{ models = [string]$window.models; after = [string]$window.after; seconds = [long]$window.seconds }
+            $script:ModelWindows[$name] = @{ models = [string]$window.models; apart = [bool]$window.apart; seconds = [long]$window.seconds }
             continue
         }
         $script:WindowSeconds[$name] = [long]$window.seconds
@@ -122,13 +128,44 @@ function Get-Ceiling([double] $reserve, [string] $window, $stopAt = $null) {
     return [math]::Max(0.0, $stop - $reserve)
 }
 
-# The window of some models that covers $model ($ModelWindows), '' for a model that only the account's windows hold.
-function Get-ModelWindow([string] $model) {
-    if ($model) {
-        foreach ($window in @($ModelWindows.Keys)) {
-            if ($model -like $ModelWindows[$window].models) {
-                return $window
-            }
+# The windows of some models that cover $model ($ModelWindows), shortest first; none for a model that only the
+# account's windows hold.
+function Get-ModelWindows([string] $model) {
+    return @(if ($model) { @($ModelWindows.Keys) | Where-Object { $model -like $ModelWindows[$_].models } })
+}
+
+# Whether the account's windows do not hold $model: one of its windows is `apart`, so it is of a second group
+# (docs/QUEUE.md, A second group).
+function Test-Apart([string] $model) {
+    return [bool](Get-ModelWindows $model | Where-Object { $ModelWindows[$_].apart })
+}
+
+# Whether $window is a window of some models inside the account's windows (docs/QUEUE.md, A model's limit): not one of
+# the account's own and not one of a second group.
+function Test-Inner([string] $window) {
+    return [bool]($window -and $ModelWindows.Contains($window) -and -not $ModelWindows[$window].apart)
+}
+
+# The windows that are used up together with $window: the ones of the same models, or the account's own.
+function Get-WindowGroup([string] $window) {
+    if (-not $ModelWindows.Contains($window)) {
+        return @($WindowSeconds.Keys)
+    }
+    return @(@($ModelWindows.Keys) | Where-Object { $ModelWindows[$_].models -eq $ModelWindows[$window].models })
+}
+
+# The pick a job of $complexity ('' counts as medium) goes on with when $window is used up, '' for none: the window's
+# `after`, else that of the first window of its group that has one, so a group names it once. An `after` for each
+# complexity gives the one of $complexity.
+function Get-After([string] $window, [string] $complexity = '') {
+    if (-not $complexity) {
+        $complexity = 'medium'
+    }
+    foreach ($name in @($window) + @(Get-WindowGroup $window)) {
+        $after = $WindowAfter[$name]
+        $pick = if ($after -is [string]) { $after } elseif ($after) { [string]$after.$complexity } else { '' }
+        if ($pick) {
+            return $pick
         }
     }
     return ''
@@ -156,6 +193,79 @@ function Get-ModelLines([string] $window, $stopAt, $pickUp) {
         $start = [math]::Min([double](@($limits.Values) | Measure-Object -Minimum).Minimum, $stop)
     }
     return @{ stop = $stop; start = $start }
+}
+
+# Whether one of the windows of $model is used up on an account at $now, each at its own line (Get-ModelLines): $line
+# 'start' for a new run on the model, 'stop' for the model as an advisor. $usage: the account's stored reading; $stopAt
+# and $pickUp: its settings entry's.
+function Test-ModelOut($usage, [string] $model, [long] $now, $stopAt, $pickUp, [string] $line = 'start') {
+    foreach ($window in Get-ModelWindows $model) {
+        if (Test-WindowOut $usage $window $now (Get-ModelLines $window $stopAt $pickUp).$line) {
+            return $true
+        }
+    }
+    return $false
+}
+
+# Whether a new run can start on $pick's model on an account now: the plan did not refuse the model ($denied: the
+# models it refused in the last day, access.json), none of the model's windows is at its start line, and the account's
+# windows are not out ($over: one is at the workers' ceiling) unless they do not hold the model (Test-Apart).
+function Test-PickStarts([string] $pick, $usage, [long] $now, $stopAt, $pickUp, [bool] $over, [string[]] $denied = @()) {
+    $model = ($pick -split '@')[0]
+    return [bool]($model -and $denied -notcontains $model -and -not (Test-ModelOut $usage $model $now $stopAt $pickUp) -and
+        ((Test-Apart $model) -or -not $over))
+}
+
+# The pick a new run of $complexity starts on, on an account, '' when it can start on none now (docs/QUEUE.md, A
+# second group): the first of $picks (the complexity's candidates, best first) that can start (Test-PickStarts). Else,
+# between the account's two groups: for a candidate of a second group that cannot start, and for one that the
+# account's windows hold while they are out, the `after` pick of its windows when that one can start. A candidate
+# that a window inside the account's windows stops has no such pick: its ticket waits (A model's limit).
+function Select-Pick([string[]] $picks, [string] $complexity, $usage, [long] $now, $stopAt, $pickUp, [bool] $over, [string[]] $denied = @()) {
+    foreach ($pick in $picks) {
+        if (Test-PickStarts $pick $usage $now $stopAt $pickUp $over $denied) {
+            return $pick
+        }
+    }
+    foreach ($pick in $picks) {
+        $apart = @(Get-ModelWindows (($pick -split '@')[0]) | Where-Object { $ModelWindows[$_].apart })
+        $window = if ($apart.Count) { $apart[0] } elseif ($over) { $ShortWindow } else { '' }
+        $after = if ($window) { Get-After $window $complexity } else { '' }
+        if ($after -and (Test-PickStarts $after $usage $now $stopAt $pickUp $over $denied)) {
+            return $after
+        }
+    }
+    return ''
+}
+
+# The pick a job of $complexity goes on with after a limit ended its run on $model, '' for none. $window: the window
+# of some models that refused; '' for the account's own windows (the plan's limit, or the workers' ceiling).
+# - A window inside the account's windows: its `after`, as it is (docs/QUEUE.md, A model's limit).
+# - Between the account's two groups (A second group): the `after` of the group that is out, when a run can start on
+#   it now (Test-PickStarts). With none, both groups are out and the job waits for the reset.
+function Get-GoOnPick([string] $window, [string] $model, [string] $complexity, $usage, [long] $now, $stopAt, $pickUp, [bool] $over, [string[]] $denied = @()) {
+    if (-not $window -and (Test-Apart $model)) {
+        return ''
+    }
+    $after = Get-After $(if ($window) { $window } else { $ShortWindow }) $complexity
+    if ((Test-Inner $window) -or -not $after) {
+        return $after
+    }
+    # The account's own windows ended the run: they are out, whatever the stored reading says.
+    return $(if (Test-PickStarts $after $usage $now $stopAt $pickUp ($over -or -not $window) $denied) { $after } else { '' })
+}
+
+# Which window of a group ($windows, shortest first) a refusal is for when its words name none: the first that the
+# account's stored reading shows used up at $now; else the shortest that is as long as the wait for the reset that
+# the refusal names ($resetsAt, 0 for none); else the shortest.
+function Get-RefusedWindow([string[]] $windows, $usage, [long] $resetsAt, [long] $now) {
+    $out = $windows | Where-Object { Test-WindowOut $usage $_ $now } | Select-Object -First 1
+    if (-not $out -and $resetsAt -gt $now) {
+        $out = $windows | Where-Object {
+            $(if ($ModelWindows.Contains($_)) { [long]$ModelWindows[$_].seconds } else { [long]$WindowSeconds[$_] }) -ge $resetsAt - $now
+        } | Select-Object -First 1
+    }
+    return [string]$(if ($out) { $out } else { $windows | Select-Object -First 1 })
 }
 
 # The advisor of a run (docs/QUEUE.md, Models): the rule's model (project.ps1, Get-AdvisorRule) for a run of one of
@@ -234,8 +344,9 @@ $OutKinds = @('subscription', 'login', 'start')
 # else ''); Refusal (a kind of $OutKinds, else ''); RefusalText; Capped (the run's cap); Clean (it ended with no
 # error) }. A refusal under the plan's limit is the limit. The reading names a model window's limit too, for a run
 # that ended with an error the provider could not name or with no result; a window that models.json does not name is
-# the plan's limit.
-function Get-RunEnd($read, $usage, $paused) {
+# the plan's limit. The plan's limit for a run on a $model of a second group is that group's, as the account's windows
+# do not hold the model: WindowOut is then the group's shortest window (worker.ps1, Save-WindowOut, finds which one).
+function Get-RunEnd($read, $usage, $paused, [string] $model = '') {
     $end = @{
         Session = [string]$read.Session; Limited = [bool]($usage -and $usage.refused); ModelRefused = $false
         WindowOut = ''; Refusal = ''; RefusalText = [string]$read.Text; Capped = [bool]$read.Capped
@@ -263,6 +374,10 @@ function Get-RunEnd($read, $usage, $paused) {
     if ($end.WindowOut -and -not $ModelWindows.Contains($end.WindowOut)) {
         $end.WindowOut = ''
         $end.Limited = $true
+    }
+    if ($end.Limited -and (Test-Apart $model)) {
+        $end.WindowOut = [string](Get-ModelWindows $model | Where-Object { $ModelWindows[$_].apart } | Select-Object -First 1)
+        $end.Limited = $false
     }
     return $end
 }

@@ -365,9 +365,70 @@ Assert-Same "$(Get-RoomAt $kept) $(Get-FullUntil $kept) $(Get-FullUntil $atStop)
 Assert-Same "$(Get-NamedReset 100 @(0, 700)) $(Get-NamedReset 100 @(500, 700)) $(Get-NamedReset 100 @(50, 100)) $(Get-NamedReset 100 @(0, 0))" '700 500 0 0' 'the reset that a held run names'
 
 # The provider's windows (Set-Windows): the account's own shortest first, the one that keeps, the ones of some models.
-Assert-Same "$(@($WindowSeconds.Keys) -join ',') $ShortWindow $LongWindow $KeepWindow $(@($ModelWindows.Keys) -join ',')" 'short,long short long long deep' 'the windows of the test provider'
-Assert-Same "$(Get-ModelWindow 'deep-1')|$(Get-ModelWindow 'main-1')|$(Get-ModelWindow '')" 'deep||' 'the window that covers a model'
-Assert-Same "$($ModelWindows.deep.after) $($WindowTitles.deep)" 'main-1@xhigh Deep week' 'a window''s model after it and its title'
+Assert-Same "$(@($WindowSeconds.Keys) -join ',') $ShortWindow $LongWindow $KeepWindow $((@($ModelWindows.Keys) | Sort-Object) -join ',')" 'short,long short long long deep,side-long,side-short' 'the windows of the test provider'
+Assert-Same "$(Get-ModelWindows 'deep-1')|$(Get-ModelWindows 'side-1')|$(Get-ModelWindows 'main-1')|$(Get-ModelWindows '')" 'deep|side-short side-long||' 'the windows that cover a model, shortest first'
+Assert-Same "$(Get-After 'deep') $(Get-After 'deep' 'design') $($WindowTitles.deep)" 'main-1@xhigh main-1@xhigh Deep week' 'a window''s model after it and its title'
+
+# A second group (docs/QUEUE.md, A second group): the test provider's side-short and side-long hold the side models
+# apart from the account's own windows. $side: a reading at 500 with the shares of short, side-short and side-long.
+function New-Side([double] $short, [double] $sideShort, [double] $sideLong) {
+    return @{ email = 'a@x'; at = 400; short = @{ used = $short; resetsAt = 1000 }; long = @{ used = 0.3; resetsAt = 9000 }
+        'side-short' = @{ used = $sideShort; resetsAt = 1000 }; 'side-long' = @{ used = $sideLong; resetsAt = 9000 } }
+}
+$room = New-Side 0.2 0.3 0.4
+Assert-Same "$(Test-Apart 'side-1') $(Test-Apart 'deep-1') $(Test-Apart 'main-1') $(Test-Apart '')" 'True False False False' 'the models that the account''s windows do not hold'
+Assert-Same "$(Test-Inner 'deep') $(Test-Inner 'side-short') $(Test-Inner 'short') $(Test-Inner '')" 'True False False False' 'a window inside the account''s windows'
+Assert-Same "$(Get-WindowGroup 'side-long')|$(Get-WindowGroup 'deep')|$(Get-WindowGroup 'long')" 'side-short side-long|deep|short long' 'the windows that are used up together'
+# The pick after a group: by complexity, named once for the group; the account's own on one of its windows.
+Assert-Same "$(Get-After 'side-short' 'high') $(Get-After 'side-long' 'design') '$(Get-After 'side-long' 'low')' $(Get-After 'side-long')" "main-1@high main-1@xhigh '' " 'a pick after for each complexity, for the whole group'
+Assert-Same "$(Get-After 'short' 'low') $(Get-After 'long')" 'side-1@high side-1@high' 'the pick after the account''s own windows'
+# A run on the side models starts only while each of their windows is under its start line.
+Assert-Same "$(Test-ModelOut $room 'side-1' 500 $null $null) $(Test-ModelOut (New-Side 0.2 0.99 0.4) 'side-1' 500 $null $null) $(Test-ModelOut (New-Side 0.2 0.3 1.0) 'side-1' 500 $null $null)" 'False True True' 'either window of a model stops it'
+Assert-Same "$(Test-ModelOut (New-Side 0.2 0.99 0.4) 'side-1' 1000 $null $null) $(Test-ModelOut (New-Side 0.99 0.3 0.4) 'side-1' 500 $null $null)" 'False False' 'not after its reset, and not the account''s own window'
+$own = '{"stopAt":{"side-long":0.5}}' | ConvertFrom-Json
+Assert-Same "$(Test-ModelOut $room 'side-1' 500 $own.stopAt $null)" 'False' 'each window has the account''s own line'
+Assert-Same "$(Test-ModelOut (New-Side 0.2 0.3 0.6) 'side-1' 500 $own.stopAt $null)" 'True' 'over the account''s own line of one window'
+# Select-Pick: what a new run starts on. A ticket of the side models with no pick after waits when either window is out.
+$pick = { param($picks, $complexity, $usage, $over, $denied = @()) "'$(Select-Pick $picks $complexity $usage 500 $null $null $over $denied)'" }
+Assert-Same (& $pick @('side-1@high') 'low' $room $false) "'side-1@high'" 'a run on the second group''s models'
+Assert-Same "$(& $pick @('side-1@high') 'low' (New-Side 0.2 0.99 0.4) $false) $(& $pick @('side-1@high') 'low' (New-Side 0.2 0.3 1.0) $false)" "'' ''" 'it waits when either of their windows is out'
+Assert-Same (& $pick @('side-1@high') 'high' $room $true) "'side-1@high'" 'the account''s windows out do not stop it'
+Assert-Same "$(& $pick @('side-1@high') 'high' (New-Side 0.2 0.99 0.4) $false) $(& $pick @('side-1@high') 'design' (New-Side 0.2 0.3 1.0) $false)" "'main-1@high' 'main-1@xhigh'" 'with the second group out, a ticket starts on its pick after'
+Assert-Same (& $pick @('side-1@high') 'high' $room $false @('side-1')) "'main-1@high'" 'so does one whose model the plan refused'
+Assert-Same "$(& $pick @('main-1@medium') 'low' $room $false) $(& $pick @('main-1@medium') 'low' $room $true)" "'main-1@medium' 'side-1@high'" 'the account''s windows out send a ticket of the first group to its pick after'
+Assert-Same "$(& $pick @('main-1@medium') 'low' (New-Side 0.99 0.99 0.4) $true) $(& $pick @('side-1@high') 'high' (New-Side 0.99 0.3 1.0) $true)" "'' ''" 'both groups out stop the account'
+Assert-Same (& $pick @('main-1@medium', 'side-1@low') 'low' (New-Side 0.99 0.3 0.4) $true) "'side-1@low'" 'a candidate that can start goes before a pick after'
+$deepOut = New-Side 0.2 0.3 0.4
+$deepOut[$deep] = @{ used = 0.95; resetsAt = 9000 }
+Assert-Same "$(& $pick @('deep-1@high') 'design' $deepOut $false) $(& $pick @('deep-1@high', 'main-1@xhigh') 'design' $deepOut $false)" "'' 'main-1@xhigh'" 'a window inside the account''s windows has no pick after for a new ticket: it waits, or takes the next candidate'
+# Get-GoOnPick: what a job goes on with after a limit ended its run.
+$goOn = { param($window, $model, $complexity, $usage, $over) "'$(Get-GoOnPick $window $model $complexity $usage 500 $null $null $over)'" }
+Assert-Same "$(& $goOn $deep 'deep-1' 'design' $room $true)" "'main-1@xhigh'" 'after a window inside the account''s windows: its pick, as it is'
+Assert-Same "$(& $goOn 'side-short' 'side-1' 'high' (New-Side 0.2 1.0 0.4) $false) $(& $goOn 'side-long' 'side-1' 'design' (New-Side 0.2 0.3 1.0) $false)" "'main-1@high' 'main-1@xhigh'" 'after the second group: the first group''s pick'
+Assert-Same "$(& $goOn 'side-short' 'side-1' 'high' (New-Side 0.99 1.0 0.4) $true) $(& $goOn 'side-short' 'side-1' 'low' (New-Side 0.2 1.0 0.4) $false)" "'' ''" 'not with the account''s windows out too, and not for a complexity with no pick'
+Assert-Same "$(& $goOn '' 'main-1' 'low' $room $false) $(& $goOn '' 'main-1' 'low' (New-Side 0.99 0.3 0.4) $true)" "'side-1@high' 'side-1@high'" 'after the account''s windows (the plan refused, or the ceiling): the second group''s pick'
+Assert-Same "$(& $goOn '' 'main-1' 'low' (New-Side 0.99 0.3 1.0) $true) $(& $goOn '' 'side-1' 'high' $room $true)" "'' ''" 'both groups out: none'
+# A refusal of the plan for a run on the second group's models is that group's, not the account's.
+Assert-Same (Show-RunEnd (Get-RunEnd @{ Session = 's1'; Ended = $true; Error = $true; Kind = 'limit'; Worked = $true } $null $null 'side-1')) 's1|False|False|side-short||False|False' 'the plan''s limit on a model of the second group'
+Assert-Same (Show-RunEnd (Get-RunEnd @{ Session = 's1'; Ended = $true; Error = $true; Kind = 'limit'; Worked = $true } $null $null 'main-1')) 's1|True|False|||False|False' 'the plan''s limit on a model of the first group'
+Assert-Same (Show-RunEnd (Get-RunEnd @{ Session = 's1'; Ended = $true; Worked = $true } $null $null 'side-1')) 's1|False|False|||False|True' 'a clean end on a model of the second group'
+# Which of the group's windows refused: the one the reading shows used up, else by the reset the refusal names.
+$sideWindows = @('side-short', 'side-long')
+Assert-Same "$(Get-RefusedWindow $sideWindows (New-Side 0.2 0.3 1.0) 0 500) $(Get-RefusedWindow $sideWindows (New-Side 0.2 0.99 1.0) 0 500)" 'side-long side-short' 'the window that the reading shows used up'
+Assert-Same "$(Get-RefusedWindow $sideWindows $room 4100 500) $(Get-RefusedWindow $sideWindows $room 100500 500) $(Get-RefusedWindow $sideWindows $null 0 500)" 'side-short side-long side-short' 'else the shortest that is as long as the wait, else the shortest'
+Assert-Same (Get-RefusedWindow @('short', 'long') $room 100500 500) 'long' 'the same for the account''s own windows'
+# The record of that refusal marks the group's window, and the account's own windows stay as they were read.
+$stored = $room | ConvertTo-Json | ConvertFrom-Json
+$merged = Merge-Usage $stored @{ email = 'a@x'; at = 500; 'side-short' = @{ used = 1.0; resetsAt = 2000; at = 500 } } $true
+Assert-Same "$($merged.short.used) $($merged.long.used) $($merged.'side-short'.used)@$($merged.'side-short'.resetsAt) $($merged.'side-long'.used)" '0.2 0.3 1@2000 0.4' 'a refusal for the second group does not mark the account''s windows'
+Assert-Same "$(& $pick @('main-1@medium') 'low' $merged $false) $(& $pick @('side-1@high') 'low' $merged $false)" "'main-1@medium' ''" 'the first group goes on, the second waits'
+# A probe reads the second group's windows, so its reading replaces them as it does the account's own: one with a
+# later reset too, and a used-up one (not so a window inside the account's windows, above).
+$probe = New-Side 0.2 0.05 0.1
+$probe.'side-short'.resetsAt = 900
+Assert-Same "$((Merge-Usage $merged $probe $true).'side-short'.used) $((Merge-Usage $merged $probe).'side-short'.used)" '0.05 1' 'a probe''s reading of the second group is the account''s state now; a run''s older reading is not'
+# The account's own windows are out when one is at the workers' ceiling.
+Assert-Same "$(Test-BudgetOut $kept) $(Test-BudgetOut @{ short = @{ used = 0.5; ceiling = 0.95 }; long = @{ used = 0.5; ceiling = 0.75 } }) $(Test-BudgetOut @{})" 'True False False' 'the account''s windows out'
 # A provider with one window that neither keeps nor names pick-up limits: nothing is kept, the window has no pick-up
 # limits (only its ceiling holds a ticket back), and no model has a window of its own.
 Set-Provider (Import-Plugin (Join-Path $baseDir 'tests/bare') 'bare' $null)

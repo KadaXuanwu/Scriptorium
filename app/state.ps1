@@ -946,6 +946,8 @@ function Get-QueueRows($issues, $workerViews, $dispatch = $null, $settings = $nu
 # complexity (medium without the label); kind; forced; available; why }.
 # shortcut: a queued next that waits for a model its account has left (worker.ps1, Test-ModelLeft) shows as available;
 # read the model's window here when that misleads in use.
+# shortcut: a worker whose account's own windows are out shows no next ticket that it can take, also where it would
+# run one in the account's second group (worker.ps1, Get-StartPick); read the picks here when that misleads in use.
 # shortcut: one ticket per worker in the workers' order, not the dispatcher's best fit by account; worker.ps1's
 # dispatcher decides. Upgrade when the two disagree in play.
 function Get-NextTickets($issues, $prs, $workerViews, $dispatch = $null, $settings = $null, $accounts = @()) {
@@ -1237,7 +1239,7 @@ function New-Snapshot($data) {
                 perModel = Get-OwnEfforts $list
                 compactRange = @($list.compactRange | Where-Object { $_ }); advisor = [string]$list.advisor.model
                 windows = @(@($WindowSeconds.Keys) + @($ModelWindows.Keys) | ForEach-Object {
-                    @{ name = $_; title = [string]$WindowTitles[$_]; models = $ModelWindows.Contains($_); keep = ($_ -eq $KeepWindow)
+                    @{ name = $_; title = [string]$WindowTitles[$_]; models = $ModelWindows.Contains($_); apart = [bool]($ModelWindows.Contains($_) -and $ModelWindows[$_].apart); keep = ($_ -eq $KeepWindow)
                         seconds = $(if ($ModelWindows.Contains($_)) { [long]$ModelWindows[$_].seconds } else { [long]$WindowSeconds[$_] }) }
                 })
             }
@@ -1537,7 +1539,7 @@ function New-Snapshot($data) {
         hooks = @($ProviderFeatures | Where-Object { Test-ProviderHook $_ })
         compactRange = @($models.compactRange | Where-Object { $_ })
         windows =@(@($WindowSeconds.Keys) + @($ModelWindows.Keys) | ForEach-Object {
-            @{ name = $_; title = [string]$WindowTitles[$_]; models = $ModelWindows.Contains($_); keep = ($_ -eq $KeepWindow)
+            @{ name = $_; title = [string]$WindowTitles[$_]; models = $ModelWindows.Contains($_); apart = [bool]($ModelWindows.Contains($_) -and $ModelWindows[$_].apart); keep = ($_ -eq $KeepWindow)
                 seconds = $(if ($ModelWindows.Contains($_)) { [long]$ModelWindows[$_].seconds } else { [long]$WindowSeconds[$_] }) }
         })
         # The project's colour on the page (`color`): only a valid one, as a hand edit of the file skips the action.

@@ -319,7 +319,9 @@ email (the first three letters of its name, the rest hidden) and plan, its codin
 meter for each of the provider's windows
 ([PLUGINS.md](PLUGINS.md), A provider). Under the last one stands each window of some models that the account has a
 reading of ([QUEUE.md](QUEUE.md), A model's limit), with two handles: the one under a letter is the start line, the
-other the stop line for those models as advisors ("Advisor stops at").
+other the stop line for those models as advisors ("Advisor stops at"). An account with a second group
+([QUEUE.md](QUEUE.md), A second group) has a meter for each of that group's windows there too, each with its own
+share and reset; its stop line is where no new run starts on the group's models ("New runs stop at").
 
 **The coding tool.** An account is one coding tool's ([QUEUE.md](QUEUE.md), Settings, `accounts.<name>.provider`),
 and its card names the tool beside the plan, with that tool's windows. A project's page gives the accounts of every

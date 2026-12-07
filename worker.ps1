@@ -102,6 +102,9 @@ $owner = $repo.Split('/')[0]
 
 # The windows of the whole account, shortest first: the provider's (limits.ps1, Set-Windows).
 $windows = @($WindowSeconds.Keys)
+# Whether the provider's plans have a second group (limits.ps1, Test-Apart): an account whose own windows are out then
+# still takes the jobs that run in it.
+$hasApart = [bool](@($ModelWindows.Values) | Where-Object { $_.apart })
 
 # Windows PowerShell's ConvertFrom-Json passes a JSON list on as one object; returning it from a variable unrolls it.
 function Get-GhJson([string[]] $GhArgs, [string] $Slug = $repo) {
@@ -486,14 +489,30 @@ function Save-Usage([string] $account, $usage, [switch] $Live) {
 
 # The account's record that a window of some models is used up until its reset (limits.ps1, Test-WindowOut), from a
 # reading whose request the window refused, also when the reading had no such window: without it, a refused start
-# would give its ticket back to this account every poll.
-function Save-WindowOut([string] $account, [string] $window, $usage) {
-    $record = if ($usage) { $usage } else { @{ at = 0 } }
-    if (-not (Test-WindowOut $record $window (Get-Now))) {
-        $resetsAt = if ($record.refusedResetsAt -gt (Get-Now)) { [long]$record.refusedResetsAt } else { (Get-Now) + 86400 }
-        $record[$window] = @{ used = 1.0; resetsAt = $resetsAt }
-        Save-Usage $account $record
+# would give its ticket back to this account every poll. $resetsAt: the reset that the refusal's words name, 0 for
+# none. Returns the window.
+# A second group's refusal names none of its windows (limits.ps1, Get-RunEnd): it is the one that the account's
+# reading shows used up (the probe as the run ended), and nothing is saved then. Else the record is saved as the
+# account's state now, and its next probe replaces it: a tool can move a reset, so a refusal alone is never kept.
+function Save-WindowOut([string] $account, [string] $window, $usage, [long] $resetsAt = 0) {
+    $apart = [bool]$ModelWindows[$window].apart
+    $record = if ($usage) { $usage } else { @{ at = $(if ($apart) { Get-Now } else { 0 }) } }
+    if ($apart) {
+        $stored = (Read-AllUsage)[$account]
+        $window = Get-RefusedWindow (Get-WindowGroup $window) $stored $resetsAt (Get-Now)
+        if (Test-WindowOut $stored $window (Get-Now)) {
+            return $window
+        }
     }
+    if (-not (Test-WindowOut $record $window (Get-Now))) {
+        $until = Get-NamedReset (Get-Now) @([long]$record.refusedResetsAt, $resetsAt)
+        if (-not $until) {
+            $until = (Get-Now) + [math]::Min(86400, [long]$ModelWindows[$window].seconds)
+        }
+        $record[$window] = @{ used = 1.0; resetsAt = $until; at = (Get-Now) }
+        Save-Usage $account $record -Live:$apart
+    }
+    return $window
 }
 
 # An account's usage, read again with a probe when the last reading is older than $maxAge seconds (30 minutes: idle
@@ -687,30 +706,48 @@ function Get-ModelLine([string] $account, [string] $window, [string] $line) {
 
 # -Advisor: whether the model can be a run's advisor, else whether a run can start on it.
 function Test-ModelRefused([string] $account, [string] $model, [switch] $Advisor) {
-    # The limit of the model's window on the account (limits.ps1) until the reset: from its start line no run starts on
-    # the model there, from its stop line no run gets the model as its advisor.
-    $window = Get-ModelWindow $model
-    if ($window -and (Test-WindowOut (Read-AllUsage)[$account] $window (Get-Now) (Get-ModelLine $account $window $(if ($Advisor) { 'stop' } else { 'start' })))) {
+    # The limit of each of the model's windows on the account (limits.ps1, Test-ModelOut) until the reset: from its
+    # start line no run starts on the model there, from its stop line no run gets the model as its advisor.
+    $entry = @(Get-Accounts) | Where-Object { $_.Account -eq $account } | Select-Object -First 1
+    if (Test-ModelOut (Read-AllUsage)[$account] $model (Get-Now) $(if ($entry) { $entry.StopAt }) $(if ($entry) { $entry.PickUp }) $(if ($Advisor) { 'stop' } else { 'start' })) {
         return $true
     }
-    if (-not $model) {
-        return $false
-    }
-    $refusedAt = (Read-Access)[$account].$model
-    return $refusedAt -and (Get-Now) - [long]$refusedAt -lt 86400
+    return (Get-Denied $account) -contains $model
 }
 
-# Whether an account has a model for a ticket complexity now: the owner's override, else a candidate of the
-# complexity, that the plan did not refuse in the last day and whose window is not at its limit (Test-ModelRefused).
-# Without one a run only gets refused: no dispatcher gives a worker on that account a ticket of the complexity, and the
-# ticket waits for another account, the next day (the model is tried again) or the window's reset. $worker: the worker
-# whose mapping names the candidates, as two workers on one account can run a complexity on two models.
-function Test-ModelLeft([string] $complexity, $settings, [string] $account, [string] $worker = "$Id") {
+# The models that the plan of an account refused in the last day (Read-Access).
+function Get-Denied([string] $account) {
+    $access = (Read-Access)[$account]
+    return @(if ($access) { $access.PSObject.Properties | Where-Object { (Get-Now) - [long]$_.Value -lt 86400 } | ForEach-Object { $_.Name } })
+}
+
+# The pick a new run of this complexity starts on, on this account, '' when it can start on none now (limits.ps1,
+# Select-Pick): the owner's override, else the complexity's candidates in $worker's mapping, and between the account's
+# two groups the `after` pick of the one that is out (docs/QUEUE.md, A second group). $over: the account's own windows
+# are out (budget.ps1, Test-BudgetOut).
+function Get-StartPick([string] $complexity, $settings, [string] $account, [string] $worker = "$Id", [bool] $over = $false) {
     if (-not $complexity) {
         $complexity = 'medium'
     }
     $picks = if ($settings.model) { @([string]$settings.model) } else { Get-ComplexityModels (Get-ProjectComplexities $worker) $complexity }
-    return [bool]($picks | Where-Object { -not (Test-ModelRefused $account ($_ -split '@')[0]) })
+    $entry = @(Get-Accounts) | Where-Object { $_.Account -eq $account } | Select-Object -First 1
+    return Select-Pick $picks $complexity (Read-AllUsage)[$account] (Get-Now) $(if ($entry) { $entry.StopAt }) $(if ($entry) { $entry.PickUp }) $over (Get-Denied $account)
+}
+
+# The pick a job goes on with after a limit ended its run on $model (limits.ps1, Get-GoOnPick), '' for none. $window:
+# the window of some models that refused, '' for the account's own windows.
+function Get-GoOn([string] $window, [string] $model, [string] $complexity, [string] $account) {
+    $entry = @(Get-Accounts) | Where-Object { $_.Account -eq $account } | Select-Object -First 1
+    return Get-GoOnPick $window $model $complexity (Read-AllUsage)[$account] (Get-Now) $(if ($entry) { $entry.StopAt }) $(if ($entry) { $entry.PickUp }) (Test-AccountOver $account) (Get-Denied $account)
+}
+
+# Whether an account has a model for a ticket complexity now (Get-StartPick): the owner's override, else a candidate of
+# the complexity, that the plan did not refuse in the last day and none of whose windows is at its limit.
+# Without one a run only gets refused: no dispatcher gives a worker on that account a ticket of the complexity, and the
+# ticket waits for another account, the next day (the model is tried again) or the window's reset. $worker: the worker
+# whose mapping names the candidates, as two workers on one account can run a complexity on two models.
+function Test-ModelLeft([string] $complexity, $settings, [string] $account, [string] $worker = "$Id", [bool] $over = $false) {
+    return [bool](Get-StartPick $complexity $settings $account $worker $over)
 }
 
 # The model and effort a run of this ticket's complexity uses on this account: the settings' `model` if set (the
@@ -718,25 +755,30 @@ function Test-ModelLeft([string] $complexity, $settings, [string] $account, [str
 # account wasn't refused; at the effort a candidate names after `@` (`model@high`), else that model's in the provider's
 # models.json (project.ps1, Split-Pick). No candidate left: the last. Its refusal sends a ticket back to
 # the queue (Test-ModelLeft then holds it there) and parks a PR's job. -After: the `after` pick of a window of some
-# models, for the rest of a job whose account reached that window's limit (docs/QUEUE.md, A model's limit).
-function Get-RunModel([string] $complexity, $settings, [string] $account, [string] $After) {
+# models, for the rest of a job whose account reached that window's limit (docs/QUEUE.md, A model's limit). -Over: the
+# account's own windows are out, so the run starts in its second group where it can (Get-StartPick).
+function Get-RunModel([string] $complexity, $settings, [string] $account, [string] $After, [bool] $Over) {
     $list = Read-Models
     if (-not $complexity) {
         $complexity = 'medium'
     }
     if ($After) {
-        $pick = [string]$ModelWindows[$After].after
-    } elseif ($settings.model) {
-        $pick = [string]$settings.model
+        $pick = Get-After $After $complexity
     } else {
-        $candidates = Get-ComplexityModels (Get-ProjectComplexities) $complexity
-        $pick = [string]($candidates | Where-Object { -not (Test-ModelRefused $account ($_ -split '@')[0]) } | Select-Object -First 1)
-        if (-not $pick -and $candidates.Count) {
-            $pick = [string]$candidates[-1]
+        $pick = Get-StartPick $complexity $settings $account "$Id" $Over
+        if (-not $pick -and $settings.model) {
+            $pick = [string]$settings.model
+        } elseif (-not $pick) {
+            $pick = [string](@(Get-ComplexityModels (Get-ProjectComplexities) $complexity) | Select-Object -Last 1)
         }
     }
     $run = Split-Pick $list $pick
     return @{ Model = $run.model; Effort = $run.effort }
+}
+
+# Whether the account's own windows are out by its stored reading (budget.ps1, Test-BudgetOut).
+function Test-AccountOver([string] $account) {
+    return Test-BudgetOut (Get-Budget $account (Read-AllUsage)[$account])
 }
 
 # What the workers may spend of an account's windows (limits.ps1): per window its share used, the ceiling, the
@@ -807,13 +849,16 @@ function Get-Candidates {
 
 # Best fit: among the candidates that take a ticket of this size now (Get-Fit), the one whose free room in the longest
 # window most wants spending before its reset, then the most room in the shortest. $null when none takes it. With a
-# provider that reads no usage: the first candidate.
+# provider that reads no usage: the first candidate. A candidate whose run would start in its account's second group
+# (`Apart`, Get-NextJob) takes the ticket whatever the account's own windows hold.
+# shortcut: such a candidate is still ranked by the room of its account's own windows; rank it by the second group's
+# room when two accounts with a second group compete for tickets.
 function Select-Worker([string] $size, $candidates) {
     $best = $null
     $bestPace = $null
     $bestRoom = $null
     foreach ($candidate in $candidates) {
-        if (-not (Get-Fit $size $candidate.Budget)) {
+        if (-not $candidate.Apart -and -not (Get-Fit $size $candidate.Budget)) {
             continue
         }
         $room = @{}
@@ -913,12 +958,17 @@ function Get-NextJob {
         return $null
     }
 
+    # With the account's own windows out (the main loop), this worker takes only a job that runs in its account's second
+    # group (docs/QUEUE.md, A second group).
+    $myRun = Get-RunSettings $Id
+    $runs = { param($complexity) -not $script:accountOver -or (Test-ModelLeft $complexity $myRun (Get-Account $myRun.configDir) "$Id" $true) }
     foreach ($kind in @('answered', 'needs-rebase')) {
         $pr = $prs | Where-Object {
             $n = Get-Names $_
             $branch = $_.headRefName
+            $complexity = Get-Complexity ($issues | Where-Object { "t$($_.number)" -eq $branch } | Select-Object -First 1)
             $n -contains $me -and $n -contains $kind -and $n -notcontains 'needs-owner' -and
-                -not (Test-ComplexityOff (Get-Complexity ($issues | Where-Object { "t$($_.number)" -eq $branch } | Select-Object -First 1)) $settings "$Id")
+                -not (Test-ComplexityOff $complexity $settings "$Id") -and (& $runs $complexity)
         } | Select-Object -First 1
         if ($pr) {
             $number = [int]$pr.headRefName.Substring(1)
@@ -929,7 +979,7 @@ function Get-NextJob {
 
     $resume = $issues | Where-Object {
         $n = Get-Names $_
-        $n -contains $me -and $n -notcontains 'needs-owner' -and $prBranches -notcontains "t$($_.number)"
+        $n -contains $me -and $n -notcontains 'needs-owner' -and $prBranches -notcontains "t$($_.number)" -and (& $runs (Get-Complexity $_))
     } | Sort-Object createdAt | Select-Object -First 1
     if ($resume) {
         # Blockers: only a ticket that a Now claimed has open ones.
@@ -960,8 +1010,9 @@ function Get-NextJob {
         } elseif (-not $passive -and -not (Get-NextWait $ticket $open $busy)) {
             $own = Get-RunSettings $Id
             $account = Get-Account $own.configDir
-            if ((Test-ModelLeft (Get-Complexity $ticket) $own $account) -and
-                (Get-Fit (Get-Size $ticket) (Get-Budget $account (Get-FreshUsage $own.configDir)))) {
+            $budget = Get-Budget $account (Get-FreshUsage $own.configDir)
+            $start = Get-StartPick (Get-Complexity $ticket) $own $account "$Id" (Test-BudgetOut $budget)
+            if ($start -and ((Test-Apart ($start -split '@')[0]) -or (Get-Fit (Get-Size $ticket) $budget))) {
                 Remove-Item $nextFile -ErrorAction SilentlyContinue
                 & gh issue edit $ticket.number --add-label $me -R $repo | Out-Null
                 Write-Log "next: #$($ticket.number) onto worker $Id"
@@ -1029,8 +1080,13 @@ function Get-NextJob {
             if ($takers.Count -eq 0) {
                 continue
             }
-            # Only an account whose plan has a model for the complexity now (Test-ModelLeft).
-            $takers = @($takers | Where-Object { Test-ModelLeft $complexity $_.Settings $_.Account "$($_.Worker)" })
+            # Only an account whose plan has a model for the complexity now (Get-StartPick): each taker's pick, and
+            # whether it runs in the account's second group, which the account's own windows do not hold.
+            foreach ($taker in $takers) {
+                $taker.Pick = Get-StartPick $complexity $taker.Settings $taker.Account "$($taker.Worker)" (Test-BudgetOut $taker.Budget)
+                $taker.Apart = Test-Apart ($taker.Pick -split '@')[0]
+            }
+            $takers = @($takers | Where-Object { $_.Pick })
             if ($takers.Count -eq 0) {
                 $waiting["$($ticket.number)"] = "no idle worker's account has a model for complexity $complexity now (a plan without it, or the model's window at its limit)"
                 continue
@@ -1049,8 +1105,9 @@ function Get-NextJob {
         }
         $ticket = $pick.Ticket
         & gh issue edit $ticket.number --add-label "worker:$($best.Worker)" -R $repo | Out-Null
-        Write-Log ("assigned #$($ticket.number) (size $($pick.Size), complexity $($pick.Complexity)) to worker $($best.Worker): " +
-            (($windows | ForEach-Object { "$($WindowTitles[$_]) $(Format-Share $best.Budget[$_].used) of $(Format-Share $best.Budget[$_].ceiling)" }) -join ', '))
+        Write-Log ("assigned #$($ticket.number) (size $($pick.Size), complexity $($pick.Complexity)) to worker $($best.Worker) on $($best.Pick): " +
+            ((@($windows | ForEach-Object { "$($WindowTitles[$_]) $(Format-Share $best.Budget[$_].used) of $(Format-Share $best.Budget[$_].ceiling)" }) +
+                @(Get-ModelWindows ($best.Pick -split '@')[0] | ForEach-Object { "$($WindowTitles[$_]) $(Format-Share (Get-Used $best.Usage $_))" })) -join ', '))
         if ($best.Worker -eq $Id) {
             return @{ Kind = 'ticket'; Ticket = $ticket.number; Title = $ticket.title; Repo = Get-TicketRepo $ticket; Size = $pick.Size
                 Complexity = $pick.Complexity }
@@ -1120,8 +1177,9 @@ function Update-Usage([string] $log, [string] $account) {
     }
     $budget = Get-Budget $account $usage
     Save-Budget $budget
-    # A forced run ignores the workers' limit; only the plan's own limit pauses it.
-    if (Test-Path $forceFile) {
+    # A forced run ignores the workers' limit; only the plan's own limit pauses it. So does a run on a model of a
+    # second group: the account's own windows do not hold it (docs/QUEUE.md, A second group).
+    if ((Test-Path $forceFile) -or (Test-Apart ([string]$script:running.model))) {
         return
     }
     $over = $windows | Where-Object { $budget[$_].used -ge $budget[$_].ceiling } | Select-Object -First 1
@@ -1190,13 +1248,15 @@ function Invoke-Worker($job, [string] $log, $paused) {
     # A resumed run keeps the model, effort and account its session started on.
     $settings = Get-RunSettings $Id
     $configDir = $settings.configDir
-    $pick = Get-RunModel $job.Complexity $settings (Get-Account $configDir)
-    # A PR's job on an account at the stop line of its model's window starts on the model after it (docs/QUEUE.md, A
+    $pick = Get-RunModel $job.Complexity $settings (Get-Account $configDir) -Over (Test-AccountOver (Get-Account $configDir))
+    # A PR's job on an account at the stop line of a window of its model starts on the model after it (docs/QUEUE.md, A
     # model's limit): a start on the model would soon be refused. Between the window's two lines it still runs on it.
-    $after = Get-ModelWindow $pick.Model
-    if ($job.Kind -eq 'ticket' -or $paused -or -not $after -or -not $ModelWindows[$after].after -or
-        -not (Test-WindowOut (Read-AllUsage)[(Get-Account $configDir)] $after (Get-Now) (Get-ModelLine (Get-Account $configDir) $after 'stop'))) {
-        $after = ''
+    $after = ''
+    if ($job.Kind -ne 'ticket' -and -not $paused) {
+        $after = [string](Get-ModelWindows $pick.Model | Where-Object {
+                (Get-After $_ $job.Complexity) -and
+                    (Test-WindowOut (Read-AllUsage)[(Get-Account $configDir)] $_ (Get-Now) (Get-ModelLine (Get-Account $configDir) $_ 'stop'))
+            } | Select-Object -First 1)
     }
     if ($after) {
         $pick = Get-RunModel $job.Complexity $settings (Get-Account $configDir) -After $after
@@ -1283,7 +1343,12 @@ function Invoke-Worker($job, [string] $log, $paused) {
         "run a script of it where a playbook says so, and change no file in it."
     # The rest of a job whose model reached its limit (docs/QUEUE.md, A model's limit). The note carries the whole
     # instruction, so a run that read an older playbook follows it too.
-    if ($paused -and $paused.ModelOut -and $job.Kind -eq 'ticket') {
+    if ($paused -and $paused.ModelOut -and -not (Test-Inner ([string]$paused.ModelOut))) {
+        # Between the account's two groups (docs/QUEUE.md, A second group): the job is finished on the other group's
+        # pick, and nothing is handed on.
+        $prompt += " The plan counts $model in another usage group of the account, which has room: finish the job on $model and " +
+            "name both models in the PR body$(if ($paused.From) { " ($($paused.From), then $model)" }). Hand nothing on, and write no handoff.md."
+    } elseif ($paused -and $paused.ModelOut -and $job.Kind -eq 'ticket') {
         $first = if ($paused.From) { [string]$paused.From } else { 'its first model' }
         $prompt += " The model's limit: this ticket ran on $first for its decisions, such as how a feature works, a look, " +
             'or a code structure that stays (docs/QUEUE.md, Models). If those decisions are made and ' +
@@ -1446,7 +1511,7 @@ function Invoke-Worker($job, [string] $log, $paused) {
     # What the end says (limits.ps1, Get-RunEnd): the plan's limit, a model it lacks, a model window's limit (the main
     # loop requeues the ticket or holds the job for the model after it, docs/QUEUE.md, A model's limit), a refusal of
     # the account ($OutKinds), the run's cap (parked like a run without a PR, Test-Outcome, never held).
-    $runEnd = Get-RunEnd $read $usage $paused
+    $runEnd = Get-RunEnd $read $usage $paused $model
     $session = $runEnd.Session
     # A resumed session's result holds its whole cost, the part before the pause too.
     $costBefore = if ($paused -and $paused.Session -and $paused.Cost) { [double]$paused.Cost } else { 0.0 }
@@ -1466,7 +1531,7 @@ function Invoke-Worker($job, [string] $log, $paused) {
         Save-ModelRefused $accessFile $account $model (Get-Now)
     }
     if ($runEnd.WindowOut) {
-        Save-WindowOut $account $runEnd.WindowOut $usage
+        $runEnd.WindowOut = Save-WindowOut $account $runEnd.WindowOut $usage ([long]$read.ResetsAt)
     }
     # Ended at a checkpoint for the workers' limit or for the owner's pause, or at the stop note of the owner's Now,
     # its job not done (limits.ps1, Get-RunHold): the main loop holds it with its session (Suspend-Job), or frees its
@@ -1643,7 +1708,7 @@ function Suspend-Job($job, $end) {
         return
     }
     if ($end.ModelOut) {
-        $more = if ($job.Kind -eq 'ticket') { " If the decisions it is on $($end.From) for are still open, the run hands the ticket to a worker whose account has $($end.From) left." } else { '' }
+        $more = if ($job.Kind -eq 'ticket' -and (Test-Inner ([string]$end.ModelOut))) { " If the decisions it is on $($end.From) for are still open, the run hands the ticket to a worker whose account has $($end.From) left." } else { '' }
         Send-Comment $job "its account reached the limit of its $($WindowTitles[$end.ModelOut]) window: the run goes on now with $($end.Model).$more"
         Write-Log "#$($job.Ticket) goes on with $($end.Model): its account reached the limit of $($end.ModelOut)"
         return
@@ -1659,7 +1724,8 @@ function Suspend-Job($job, $end) {
 function Get-RoomWait($paused) {
     $budget = Get-Budget (Get-Account $paused.ConfigDir) (Get-FreshUsage $paused.ConfigDir)
     Save-Budget $budget
-    if (Get-Fit 'S' $budget) {
+    # A run on a model of a second group does not wait for the account's own windows.
+    if ((Get-Fit 'S' $budget) -or (Test-Apart ([string]$paused.Model))) {
         return 0
     }
     return [long][math]::Min($PollSeconds, ($windows | ForEach-Object { $budget[$_].left } | Measure-Object -Minimum).Minimum)
@@ -1904,23 +1970,29 @@ while ($true) {
                 $job = $null
                 $paused = $null
             }
-        } elseif (-not (Test-Path $forceFile) -and -not (Read-Next $nextFile -Forced) -and (Test-OverBudget $runConfigDir)) {
-            Write-State 'over-budget'
-            # The account has room when its last full window resets: the wait below ends then, not a poll later.
-            $roomAt = Get-RoomAt $script:budget
-        } elseif ((Read-Out)[(Get-Account $runConfigDir)]) {
-            # The usage reading's probe found the account out: the next look waits for it.
-            continue
         } else {
-            Write-State 'idle'
-            try {
-                [void]$mutex.WaitOne()
-            } catch [System.Threading.AbandonedMutexException] {
+            # The account's own windows are out. With a second group (docs/QUEUE.md, A second group) the worker still
+            # looks for a job that runs in it (Get-NextJob).
+            $script:accountOver = -not (Test-Path $forceFile) -and -not (Read-Next $nextFile -Forced) -and (Test-OverBudget $runConfigDir)
+            if ((Read-Out)[(Get-Account $runConfigDir)]) {
+                # The usage reading's probe found the account out: the next look waits for it.
+                continue
             }
-            try {
-                $job = Get-NextJob
-            } finally {
-                $mutex.ReleaseMutex()
+            Write-State $(if ($script:accountOver) { 'over-budget' } else { 'idle' })
+            if (-not $script:accountOver -or $hasApart) {
+                try {
+                    [void]$mutex.WaitOne()
+                } catch [System.Threading.AbandonedMutexException] {
+                }
+                try {
+                    $job = Get-NextJob
+                } finally {
+                    $mutex.ReleaseMutex()
+                }
+            }
+            if (-not $job -and $script:accountOver) {
+                # The account has room when its last full window resets: the wait below ends then, not a poll later.
+                $roomAt = Get-RoomAt $script:budget
             }
         }
         if ($job) {
@@ -1935,17 +2007,49 @@ while ($true) {
             Write-State 'running' $script:running
             Write-Log "$($job.Kind) #$($job.Ticket) -> $log"
             $end = Invoke-Worker $job $log $paused
-            $next = (Get-RunModel $job.Complexity (Get-RunSettings $Id) (Get-Account $runConfigDir)).Model
+            $next = (Get-RunModel $job.Complexity (Get-RunSettings $Id) (Get-Account $runConfigDir) -Over (Test-AccountOver (Get-Account $runConfigDir))).Model
             # What follows (limits.ps1, Get-RunAction). A run that did not start is never its ticket's failure. Whose
             # it is decides who stops (Get-Out): the account's stops every worker on it; this worker's own (a model its
             # plan lacks, a wrong setting) stops only this worker.
             $account = Get-Account $end.ConfigDir
             # The model after a model window's limit (docs/QUEUE.md, A model's limit), and for a start that failed for
             # a cause the text does not name, a probe: whether the account takes requests at all.
-            $after = if ($end.ModelOut) { Get-RunModel $job.Complexity $null $account -After $end.ModelOut } else { @{ Model = '' } }
+            # Between the account's two groups (docs/QUEUE.md, A second group), only a pick that can start now:
+            # - The account's own windows ended a run that they hold (the plan's limit, or the workers' ceiling at a
+            #   checkpoint): with the pick, the job goes on as at a model window's limit, and that window is the
+            #   account's own that is out.
+            # - A second group's window ended the run, and the account's own windows are out too: the plan's limit.
+            # shortcut: a run that is held for the account's own windows when the second group is out too stays held
+            # until those windows have room, also when the second group resets first; look for the pick again at
+            # each poll if such a run is seen to wait long.
+            $ownOut = -not $end.ModelOut -and ($end.Limited -or $end.AtLimit) -and -not (Test-Apart ([string]$end.From))
+            $goOn = if ($end.ModelOut -or $ownOut) { Get-GoOn ([string]$end.ModelOut) ([string]$end.From) $job.Complexity $account } else { '' }
+            if ($ownOut -and $goOn) {
+                $stored = (Read-AllUsage)[$account]
+                $budget = Get-Budget $account $stored
+                $outWindow = [string]($windows | Where-Object { $budget[$_].used -ge $budget[$_].ceiling } | Select-Object -First 1)
+                if (-not $outWindow) {
+                    # The plan refused, and the account's reading does not show it (a probe that failed, a report
+                    # behind its own limit): the refusal is the newer fact. Its window is saved as used up until the
+                    # reset that it names, as for a ticket handed back (Suspend-Job), so no dispatcher starts a run in
+                    # the first group on this account meanwhile. The account's next probe replaces that record.
+                    $outWindow = Get-RefusedWindow $windows $stored ([long]$end.ResetsAt) (Get-Now)
+                    if ([long]$end.ResetsAt -gt (Get-Now)) {
+                        Save-Usage $account @{ at = (Get-Now); $outWindow = @{ used = 1.0; resetsAt = [long]$end.ResetsAt; at = (Get-Now) } } -Live
+                        Write-Log "$account refuses until $(Format-Time ([long]$end.ResetsAt)), which its reading does not show: $($WindowTitles[$outWindow]) is saved as used up"
+                    }
+                }
+                $end.ModelOut = $outWindow
+                $end.Limited = $false
+                $end.AtLimit = $false
+            } elseif ($end.ModelOut -and -not $goOn -and -not (Test-Inner ([string]$end.ModelOut))) {
+                $end.ModelOut = ''
+                $end.Limited = $true
+            }
+            $after = if ($goOn) { Split-Pick (Read-Models) $goOn } else { @{ model = ''; effort = '' } }
             $reply = if ($end.Refusal -eq 'start') { Invoke-Probe $end.ConfigDir } else { $null }
             $halted = (Test-Path $stopFile) -or (Get-Control) -eq 'stop' -or -not (Test-Enabled $Id)
-            $act = Get-RunAction $end ([string]$job.Kind) ([bool]$paused) $next (Test-Path $handoffFile) ([string]$after.Model) $reply `
+            $act = Get-RunAction $end ([string]$job.Kind) ([bool]$paused) $next (Test-Path $handoffFile) ([string]$after.model) $reply `
                 ([int]$script:startFails) $halted ([bool]$script:stopNoted)
             $script:startFails = $act.StartFails
             $end.Refusal = $act.Refusal
@@ -1977,8 +2081,8 @@ while ($true) {
             }
             if ($act.Action -eq 'go-on') {
                 # The model after decides whether the ticket's decisions are made (Invoke-Worker's prompt).
-                $end.Model = $after.Model
-                $end.Effort = $after.Effort
+                $end.Model = $after.model
+                $end.Effort = $after.effort
                 Suspend-Job $job $end
                 continue
             }

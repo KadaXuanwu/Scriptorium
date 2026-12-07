@@ -129,11 +129,11 @@ $bareAccount = $shown.accounts[0]
 $testAccount = $shown.accounts[1]
 Assert-Equal "$($bareAccount.month.used) $($bareAccount.ContainsKey('short')) $($testAccount.short.used) $($testAccount.ContainsKey('month'))" '1 False 0.2 False' 'each account with the windows of its own tool'
 Assert-Equal (($shown.workers | ForEach-Object { "$($_.id)=$($_.provider)/$($_.takes[0].model)" }) -join ' ') '1=bare/only 2=test/main-1 3=bare/only' 'each worker with its tool and that tool''s models; worker 3, in no entry, is on the command-line login''s tool'
-Assert-Equal "$($shown.provider) | $($shown.tools.bare.title) $($shown.tools.bare.hooks.Count) $(($shown.tools.bare.windows | ForEach-Object { $_.name }) -join ',') | $($shown.tools.test.hooks.Count) $($shown.tools.test.windows.Count)" 'The test provider | The bare provider 0 month | 9 3' 'the default tool, and each tool with its features and windows'
+Assert-Equal "$($shown.provider) | $($shown.tools.bare.title) $($shown.tools.bare.hooks.Count) $(($shown.tools.bare.windows | ForEach-Object { $_.name }) -join ',') | $($shown.tools.test.hooks.Count) $($shown.tools.test.windows.Count)" 'The test provider | The bare provider 0 month | 9 5' 'the default tool, and each tool with its features and windows'
 # What a worker's mapping offers is its own tool's: the bare one has no efforts, no compact size and no advisor.
 $bareTake = $shown.workers[0].takes[0]
 Assert-Equal "$($shown.tools.bare.models -join ',') $($shown.tools.bare.efforts.Count) $($shown.tools.bare.compactRange.Count) '$($shown.tools.bare.advisor)' | '$($bareTake.effort)' $($bareTake.compactAt) '$($bareTake.advisor)' '$($shown.workers[0].mapping.advisor)'" "only 0 0 '' | '' 0 '' ''" 'a tool with no efforts, no compact size and no advisor'
-Assert-Equal "$($shown.tools.test.models.Count) $($shown.tools.test.efforts.Count) $($shown.tools.test.compactRange -join '-') $($shown.tools.test.advisor) $($shown.modelTitles.'deep-1')" '4 5 67000-967000 deep-1 Deep 1' 'a tool with all of them'
+Assert-Equal "$($shown.tools.test.models.Count) $($shown.tools.test.efforts.Count) $($shown.tools.test.compactRange -join '-') $($shown.tools.test.advisor) $($shown.modelTitles.'deep-1')" '5 5 67000-967000 deep-1 Deep 1' 'a tool with all of them'
 # A model with efforts of its own (tests/provider: mid-1) has them in the snapshot, as a list through the JSON too,
 # with the effort its pick gets when it names none; a model without them has no entry.
 $perModel = (Json $shown).tools.test.perModel
@@ -348,6 +348,15 @@ foreach ($case in @(@($future, $stops, '0.99 0.98 0.98 50 0.9'), @(5, $stops, '0
         logins = @{ 'C:/t' = @{ signedIn = $true; email = 't@x'; plan = 'Pro' } } }).accounts[0].$deep
     Assert-Equal "$($deepWeek.used) $($deepWeek.stopAt) $($deepWeek.ceiling) $($deepWeek.at) $($deepWeek.pickUp.design)" $case[2] "the deep week, reset at $($case[0])"
 }
+# An account with a second group (docs/QUEUE.md, A second group): four meters, each window with its own share, reset
+# and stop line; the second group's hold no guard.
+$usage = [pscustomobject]@{ 'C:/t' = [pscustomobject]@{ email = 't@x'; short = [pscustomobject]@{ used = 0.1; resetsAt = $future }
+    long = [pscustomobject]@{ used = 0.2; resetsAt = $future + 100 }
+    'side-short' = [pscustomobject]@{ used = 0.3; resetsAt = $future + 200; at = 60 }
+    'side-long' = [pscustomobject]@{ used = 0.4; resetsAt = $future + 300; at = 60 } } }
+$four = (New-Snapshot @{ now = 10; slug = 'o/r'; runs = @(); settings = $stops; usage = $usage; workers = @()
+    logins = @{ 'C:/t' = @{ signedIn = $true; email = 't@x'; plan = 'Pro' } } }).accounts[0]
+Assert-Equal (@('short', 'long', 'side-short', 'side-long') | ForEach-Object { "$($four.$_.used)@$($four.$_.resetsAt - $future)/$($four.$_.stopAt)/$([bool]$four.$_.guards)" }) '0.1@0/0.5/False 0.2@100/0.9/True 0.3@200/0.98/False 0.4@300/1/False' 'four meters, each with its own share, reset and stop line'
 
 # Held questions: the section of a PR body, up to the next heading.
 $body = "Closes #1`n`n## Held questions`n`n1. **Merge now?** *(holds the PR)* Default: hold.`n`n## Verified`n`nRungs 1-3."
@@ -776,7 +785,7 @@ Remove-Item $log
 
 # The provider and its windows for the Accounts tab, and each model's name on the page.
 $shown = New-Snapshot @{ now = 10; slug = 'o/r'; runs = @(); workers = @() }
-Assert-Equal "$($shown.provider): $(($shown.windows | ForEach-Object { "$($_.name)=$($_.title)/$($_.models)/$($_.keep)" }) -join ' ')" 'The test provider: short=5 hours/False/False long=Week/False/True deep=Deep week/True/False' 'the windows'
+Assert-Equal "$($shown.provider): $(($shown.windows | Sort-Object { $_.models }, { $_.name } | ForEach-Object { "$($_.name)=$($_.title)/$($_.models)/$($_.apart)/$($_.keep)" }) -join ' ')" 'The test provider: long=Week/False/False/True short=5 hours/False/False/False deep=Deep week/True/False/False side-long=Side week/True/True/False side-short=Side 5 hours/True/True/False' 'the windows'
 Assert-Equal "$($shown.modelTitles.'main-1') $($shown.modelTitles.ContainsKey('mid-1'))" 'Main 1 False' 'the models'' names'
 # The features the provider has, by their hooks: the page offers only these.
 Assert-Equal "$($shown.hooks.Count) $($shown.hooks -contains 'Probe') $($shown.hooks -contains 'GetCommand') $($shown.compactRange.Count)" '9 True False 2' 'every feature of the test provider, no needed hook among them, and the compact sizes'
