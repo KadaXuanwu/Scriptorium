@@ -261,7 +261,7 @@ A hook that throws on a log never loses a run's end: the run then counts as one 
 | `Session` | the session, to resume it; `''` when the log names none |
 | `Ended` | the log has a result. Not: the process died |
 | `Error` | the result is an error |
-| `Kind` | why an error is not the ticket's failure: `model` (the plan lacks the model), `subscription`, `login`, `limit` (the plan's usage limit: the run is held until the reset that its last usage reading names, else until `ResetsAt`; with neither, until the account's windows at their ceiling reset, as the probe reads them, else for 30 minutes), `window` (the limit of a window of some models, named in `Window`), `start` (the run did no work, for a cause the provider cannot name), or `''` for the run's own failure |
+| `Kind` | why an error is not the ticket's failure: `model` (the plan lacks the model), `subscription`, `login`, `limit` (the plan's usage limit: the run is held until the reset that its last usage reading names, else until `ResetsAt`; with neither, until the account's windows at their ceiling reset, as the probe reads them, else for 30 minutes. For a run on a model of a second group, the base reads it as that group's limit, so the provider need not tell the groups apart), `window` (the limit of a window of some models, named in `Window`), `start` (the run did no work, for a cause the provider cannot name), or `''` for the run's own failure |
 | `Window` | with `Kind` `window`: the name of the window that refused, as `models.json` names it. A name that `models.json` does not give to a window of some models counts as the plan's limit |
 | `ResetsAt` | with `Kind` `limit`: when that limit resets, a Unix time, where the refusal's words name it ("resets in 3h20m"). Left out or 0: the refusal names none. The hold then needs no probe (Traps) |
 | `Capped` | the run reached its cap |
@@ -290,7 +290,8 @@ Beside `plugin.json`. The base reads it again at each use, and the windows when 
 restarts the workers and the page between jobs, as a change to a `.ps1` does.
 
 The base checks the file each time it loads the provider (`Test-ProviderModels` in `plugins.ps1`): it parses, it has
-`models`, each of the base's four complexities has at least one model, and each window has `seconds` above 0. A file
+`models`, each of the base's four complexities has at least one model, each window has `seconds` above 0, and a
+window that is `apart` has `models`. A file
 that fails stops setup and the scripts with `plugin <name>: models.json: <what is wrong>`.
 
 The base ignores a key that it does not know, at the top of the file or inside a model's or a window's entry, so a
@@ -339,8 +340,28 @@ A window:
 | `stopAt` | the default stop line, the share where the workers stop. Left out: 1 |
 | `pickUp` | the default pick-up limits by ticket size, `S`, `M` and `L` ([QUEUE.md](QUEUE.md), The budget). Left out: the shortest window of the whole account has the base's when it is not the only one, and in any other window only the ceiling holds a new ticket back. For a shortest window that holds no size back, set each to 1 |
 | `keep` | this window holds the room kept for the owner's own use. One window at most |
-| `models` | a wildcard of model names: the window holds those models only, and one that is used up stops them, not the account ([QUEUE.md](QUEUE.md), A model's limit). Its `pickUp` then has one limit, under a name of the provider's: the start line. Its `stopAt` is the line for those models as advisors |
-| `after` | for a window with `models`: the pick a job goes on with when the window is used up |
+| `models` | a wildcard of model names: the window holds those models only, and one that is used up stops them, not the account ([QUEUE.md](QUEUE.md), A model's limit). Its `pickUp` then has one limit, under a name of the provider's: the start line. Its `stopAt` is the line for those models as advisors. Several windows can name the same models (a 5 hours and a week) |
+| `apart` | for a window with `models`: the account's own windows do not hold those models. They are a second usage group of the account, which works on when the account's own windows are out ([QUEUE.md](QUEUE.md), A second group). Give it to every window of that group |
+| `after` | the pick a job goes on with when the window is used up: one pick (`"big-2@high"`), or one for each complexity (`{ "high": "big-2@high", "design": "big-2@xhigh" }`; a complexity it does not name has none). The windows of the same models share it, so one of them names it. On a window of the whole account: the pick when the account's own windows are out. It counts only on a model of a second group, and a new ticket starts on it too |
+
+A plan with two groups, each with 5 hours and a week, where hard tickets run in the second group and each group goes on
+in the other:
+
+```json
+"complexities": {
+  "low": { "models": ["big-2@low"] },
+  "medium": { "models": ["big-2@medium"] },
+  "high": { "models": ["other-1@high"] },
+  "design": { "models": ["other-1@high"] }
+},
+"windows": {
+  "five_hour": { "title": "5 hours", "seconds": 18000, "stopAt": 0.98, "after": "other-2@high" },
+  "week": { "title": "Week", "seconds": 604800, "keep": true },
+  "other_five_hour": { "title": "Other 5 hours", "seconds": 18000, "stopAt": 0.98, "models": "other-*", "apart": true,
+    "after": { "high": "big-2@high", "design": "big-2@xhigh" } },
+  "other_week": { "title": "Other week", "seconds": 604800, "models": "other-*", "apart": true }
+}
+```
 
 The names of the windows are the keys of an owner's saved stop lines and pick-up limits and of the usage records, so a
 provider keeps them.

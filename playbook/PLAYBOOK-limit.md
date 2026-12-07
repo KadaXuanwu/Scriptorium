@@ -9,3 +9,6 @@ ticket is on the first model for are made and written down, finish on the other 
 body. If not, commit and push, post one handoff comment (done, the decisions still open, next), write `handoff.md` in
 the queue folder, and end without a PR. A worker whose account has the first model left then starts the ticket fresh
 from your comment.
+
+**Another usage group.** A plan can also count the other model in a second usage group of the account. The message
+then says so: finish the job on the other model, name both models in the PR body, and hand nothing on.

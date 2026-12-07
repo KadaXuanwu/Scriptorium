@@ -135,7 +135,8 @@ More rules:
   that nobody takes waits; the next one that somebody takes goes ahead of it.
 - **Over the ceiling:** a worker whose account is at its ceiling in any window takes no job, not even its own PR's
   answers. It looks again every poll, as the ceiling rises toward the reset. A run that reaches it ends at its next
-  checkpoint (The usage limit).
+  checkpoint (The usage limit). On an account with a second group, the worker still takes the jobs that run in that
+  group (A second group).
 - **History:** `.queue/history.jsonl` keeps the cost of every run, where the provider reads one (a resumed run's less
   the part before its pause), and its rise in each window, from its log's first and last usage reading. The page shows
   typical times and costs from it; the dispatcher does not read it. Each line also has the run's numbers as the
@@ -159,7 +160,8 @@ More rules:
   login's email; when a login folder is signed in to another account, its reading counts as none. A save keeps a window
   from the stored reading where that one has a later reset: a reading from a run's log may be an older event. A
   probe's reading is the account's state now, so it replaces each window of the whole account that it carries, one
-  with a later reset too: a tool's reset can move earlier. A share can fall before its reset (a limit that was reset
+  with a later reset too: a tool's reset can move earlier. The same holds for the windows of a second group (A second
+  group). A share can fall before its reset (a limit that was reset
   early), so a lower reading of the same window replaces the stored one; only a used-up window of some models stays
   until its reset (A model's limit). A run that waits on a long task has only an old reading in its log: its worker
   saves a reading only when the log has a new one (`Get-ReadingKey` in [budget.ps1](../budget.ps1)).
@@ -443,7 +445,8 @@ Any worker whose account has room then starts the ticket fresh from that branch 
 A plan can have a window for some models alone, apart from the account's own: the provider names it in its
 `models.json` with the models it covers ([PLUGINS.md](PLUGINS.md), A provider). Only runs on those models carry it, not
 a run on another model with one of them as its advisor. It stops those models, not the account, so it is not one of
-the budget's windows.
+the budget's windows. Several windows can hold the same models (a 5 hours and a week): a run on those models starts
+only while each of them is under its start line, and each has its own lines, reading, reset and meter.
 
 - **The reading:** only a run on its models or a refusal updates it; a probe may not read it. The page shows its share
   ([APP.md](APP.md), Accounts).
@@ -465,6 +468,46 @@ the budget's windows.
   puts the ticket back in the queue, and a worker whose account has the model left starts it fresh from the comment.
 - **A PR's job** (answers, rebase) goes on with the `after` model: the PR already holds the ticket's decisions.
 - **A window with no `after` model:** a ticket goes back to the queue, and a PR's job is parked for the owner.
+
+## A second group
+
+A plan can count some models in a second usage group of the account, apart from the account's own windows: Antigravity
+counts its Gemini models in one group and its Claude models in another, each with 5 hours and a week. The provider
+marks the second group's windows `apart` in its `models.json` ([PLUGINS.md](PLUGINS.md), A provider). They are windows
+of some models (A model's limit: the lines, the meters, several windows for the same models), with these differences.
+The rules are `Select-Pick` and `Get-GoOnPick` in [limits.ps1](../limits.ps1).
+
+- **The account's own windows do not hold its models.** A run on one of them starts and goes on while the account's
+  own windows are out, and gets no limit note for them. It ends only when the plan refuses it for its own group.
+- **Out:** the account's own windows are out when one is at the workers' ceiling (The budget), or when the plan
+  refuses a run that they hold. The second group is out when one of its windows is at its start line, or when the
+  plan refuses a run on its models.
+- **The pick after:** each group names the pick that a job goes on with when that group is out (`after`), in the
+  other group. One pick, or one for each complexity. A complexity with none waits for the reset.
+- **A new ticket** starts on the first candidate of its complexity that can start now, else on the pick after the
+  group that is out. This is unlike a model's limit, where a new ticket waits for its model. The worker's log names
+  the pick and the windows read (`assigned #N … to worker N on <pick>: …`). The pick-up limits of a ticket's size hold
+  only a run in the first group.
+- **A run that the limit ended** resumes at once in the same session on the pick after and finishes the job there. It
+  names both models in its PR and hands nothing on. This holds for a run that the plan cut off and for one that
+  ended at its checkpoint for the workers' ceiling. A ticket that no run began goes back to the queue, where the
+  account takes it on the pick after. A PR's job goes on with the pick after too.
+- **A worker's own picks** (A worker's mapping) are its candidates. The pick after is the provider's, so it holds for
+  that worker too.
+- **A worker whose account's own windows are out** looks for a job at each poll and takes only one that runs in the
+  second group: its own PR's or ticket's, the ticket queued as its next, or a new ticket. With none, its card says
+  that its account is at its stop line.
+- **Both groups out:** the account is out as an account with one group is. Its workers take no job, and a run that
+  the plan cut off is held until the reset (The usage limit).
+- **The refusal** of a run on the second group's models is that group's: it marks none of the account's own windows.
+  Where its words name no window, it is the window that the account's reading shows used up, else the shortest one
+  that is as long as the wait for the reset that the refusal names (`Get-RefusedWindow`).
+- **The reading:** a probe reads the second group's windows as it reads the account's own, and its reading replaces
+  the stored one, a used-up one too: a tool can open a window before the reset it named. So a refusal's record stays
+  only until the account's next probe.
+- **The guards** keep room in the account's own window that keeps (The budget), never in the second group.
+- **A model of the second group that the plan lacks** (Models): a ticket of it starts on the pick after, as when the
+  group is out.
 
 ## An account that is out
 
