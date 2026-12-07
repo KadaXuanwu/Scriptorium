@@ -604,7 +604,8 @@ function reckon(w) {
 // size: from there the workers take no new ticket of that size. A run in flight goes on to the stop line.
 // $inner goes under the meter, above the guards: the windows of some models under the account's last one. Such a
 // window has one pick-up limit, under the name the provider gave it: from there no new run starts on its models, so
-// the runs in flight end under the stop line and the advisor goes on.
+// the runs in flight end under the stop line and the advisor goes on. A window of a second group (`apart`) has no
+// advisor to stop: from its stop line no new run starts on its models.
 function windowMeter(account, win, w, inner = '') {
   const key = win.name;
   const label = esc(win.title || win.name);
@@ -636,7 +637,7 @@ function windowMeter(account, win, w, inner = '') {
       ${picks}
       <input type="range" min="0" max="100" value="${stop}" data-stop="${esc(account.name)}" data-window="${esc(key)}" aria-label="${label}: the stop line">
     </div>
-    <div class="window-foot">${news}<span class="stop">${scoped ? 'Advisor stops' : 'Workers stop'} at <b>${percent(w.ceiling)}</b></span></div>${inner}${rows ? `<div class="guards">${rows}${hint}</div>` : ''}</div>`;
+    <div class="window-foot">${news}<span class="stop">${win.apart ? 'New runs stop' : scoped ? 'Advisor stops' : 'Workers stop'} at <b>${percent(w.ceiling)}</b></span></div>${inner}${rows ? `<div class="guards">${rows}${hint}</div>` : ''}</div>`;
 }
 
 // An account's meters: its own windows, shortest first, and under the last one the windows of some models that it

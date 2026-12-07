@@ -2025,10 +2025,21 @@ while ($true) {
             $ownOut = -not $end.ModelOut -and ($end.Limited -or $end.AtLimit) -and -not (Test-Apart ([string]$end.From))
             $goOn = if ($end.ModelOut -or $ownOut) { Get-GoOn ([string]$end.ModelOut) ([string]$end.From) $job.Complexity $account } else { '' }
             if ($ownOut -and $goOn) {
-                $end.ModelOut = [string]($windows | Where-Object { $script:budget -and $script:budget[$_] -and $script:budget[$_].used -ge $script:budget[$_].ceiling } | Select-Object -First 1)
-                if (-not $end.ModelOut) {
-                    $end.ModelOut = Get-RefusedWindow $windows (Read-AllUsage)[$account] ([long]$end.ResetsAt) (Get-Now)
+                $stored = (Read-AllUsage)[$account]
+                $budget = Get-Budget $account $stored
+                $outWindow = [string]($windows | Where-Object { $budget[$_].used -ge $budget[$_].ceiling } | Select-Object -First 1)
+                if (-not $outWindow) {
+                    # The plan refused, and the account's reading does not show it (a probe that failed, a report
+                    # behind its own limit): the refusal is the newer fact. Its window is saved as used up until the
+                    # reset that it names, as for a ticket handed back (Suspend-Job), so no dispatcher starts a run in
+                    # the first group on this account meanwhile. The account's next probe replaces that record.
+                    $outWindow = Get-RefusedWindow $windows $stored ([long]$end.ResetsAt) (Get-Now)
+                    if ([long]$end.ResetsAt -gt (Get-Now)) {
+                        Save-Usage $account @{ at = (Get-Now); $outWindow = @{ used = 1.0; resetsAt = [long]$end.ResetsAt; at = (Get-Now) } } -Live
+                        Write-Log "$account refuses until $(Format-Time ([long]$end.ResetsAt)), which its reading does not show: $($WindowTitles[$outWindow]) is saved as used up"
+                    }
                 }
+                $end.ModelOut = $outWindow
                 $end.Limited = $false
                 $end.AtLimit = $false
             } elseif ($end.ModelOut -and -not $goOn -and -not (Test-Inner ([string]$end.ModelOut))) {
