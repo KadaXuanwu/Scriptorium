@@ -27,10 +27,11 @@ function Get-Pace([double] $room, [long] $left) {
 # earlier. Seen: the stored week was unused, with a reset a day later than the one the tool then named for that week,
 # used up; the probe's reading was dropped as the older one. A run had started on the stored week and met the plan's
 # limit.
-# A window of some models too (limits.ps1, $ModelWindows): only runs on its models carry it, so it stays from the last
-# such run until a newer reading. One that is used up (1 or more: the plan refused its models, worker.ps1,
-# Save-WindowOut) stays until its reset, or a refused start would give its ticket back to the account every poll. A
-# kept window takes the new one's read time (`at`): it was read again. The queue app shows it (Accounts).
+# A window of some models inside the account's windows too (limits.ps1, Test-Inner): only runs on its models carry it,
+# so it stays from the last such run until a newer reading. One that is used up (1 or more: the plan refused its
+# models, worker.ps1, Save-WindowOut) stays until its reset, or a refused start would give its ticket back to the
+# account every poll. A kept window takes the new one's read time (`at`): it was read again. The queue app shows it
+# (Accounts). A window of a second group is kept as the account's own are: a probe reads it.
 function Merge-Usage($stored, $new, [bool] $live = $false) {
     if (-not $stored -or [string]$stored.email -ne [string]$new.email) {
         return $new
@@ -38,9 +39,10 @@ function Merge-Usage($stored, $new, [bool] $live = $false) {
     foreach ($window in @($WindowSeconds.Keys) + @($ModelWindows.Keys)) {
         $old = $stored.$window
         $now = $new.$window
-        $further = [long]$old.resetsAt -gt [long]$now.resetsAt -and ($ModelWindows.Contains($window) -or -not $live)
+        $inner = Test-Inner $window
+        $further = [long]$old.resetsAt -gt [long]$now.resetsAt -and ($inner -or -not $live)
         if ($old -and (-not $now -or $further -or
-                ($ModelWindows.Contains($window) -and [long]$old.resetsAt -eq [long]$now.resetsAt -and
+                ($inner -and [long]$old.resetsAt -eq [long]$now.resetsAt -and
                     [double]$old.used -ge 1 -and [double]$old.used -gt [double]$now.used))) {
             $new[$window] = if ($now -and $now.at) { @{ used = [double]$old.used; resetsAt = [long]$old.resetsAt; at = [long]$now.at } } else { $old }
         }
@@ -64,6 +66,12 @@ $RunProbeSeconds = 120
 function Get-RoomAt($budget) {
     return [long](@($budget.Keys) | Where-Object { $budget[$_].used -ge $budget[$_].ceiling } |
         ForEach-Object { [long]$budget[$_].resetsAt } | Measure-Object -Maximum).Maximum
+}
+
+# Whether the account's windows are out: one is at or over the workers' ceiling. Its workers then take only a job that
+# runs in a second group (docs/QUEUE.md, A second group). $budget: as Get-RoomAt takes it.
+function Test-BudgetOut($budget) {
+    return [bool](@($budget.Keys) | Where-Object { $budget[$_].used -ge $budget[$_].ceiling })
 }
 
 # Until when an account is full whatever its guards free: the latest reset of its windows at or over their stop line
