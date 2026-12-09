@@ -55,13 +55,16 @@ function Get-OwnComplexities($models, $config) {
 # The ticket complexities (docs/CONFIG.md, Complexities), the one list every script and the page read: the base's with
 # the provider's models.json over them, and scriptorium.json's `complexities` over those, in this order: low, medium,
 # high, the provider's and the project's own, design. Each
-# @{ name; description; own; models; base; advisor; advisorFallback; baseAdvisor; baseFallback; compactAt }; `own`
+# @{ name; description; own; models; base; advisor; advisorFallback; baseAdvisor; baseFallback; subagents;
+# baseSubagents; compactAt }; `own`
 # marks a complexity of the project's own. Such a
 # complexity needs a description; with no models it runs on medium's. $settings: the owner's picks of one worker
-# (Get-WorkerMapping, `picks`), in the form `complexities.<name>` = @{ model; advisor; advisorFallback; compactAt }.
+# (Get-WorkerMapping, `picks`), in the form `complexities.<name>` = @{ model; advisor; advisorFallback; subagents;
+# compactAt }.
 # The model picked there is the complexity's one candidate, and `base` is the first
 # candidate without that pick. The picked advisor switch and fallback effort
-# go over the files' too, and `baseAdvisor` and `baseFallback` keep the files' values. Its compact
+# go over the files' too, and `baseAdvisor` and `baseFallback` keep the files' values; the subagents switch
+# (docs/CONFIG.md, Subagents) in the same way, with `baseSubagents`. Its compact
 # size (docs/CONFIG.md, The compact size) is the picked one, else
 # its own in scriptorium.json, else the project's, else models.json's; 0 with a provider that has none. Throws for a
 # missing description, a name that is no label or a compact size out of range.
@@ -79,7 +82,7 @@ function Get-Complexities($models, $config, $settings) {
         if ($name -cnotmatch '^[a-z0-9][a-z0-9-]*$') {
             throw "complexity '$name': lower-case letters, digits and hyphens only"
         }
-        $entry = @{ name = $name; description = [string]$BaseComplexities[$name]; own = ($own -contains $name); models = @(); base = ''; advisor = $false; advisorFallback = ''; compactAt = $compactAt }
+        $entry = @{ name = $name; description = [string]$BaseComplexities[$name]; own = ($own -contains $name); models = @(); base = ''; advisor = $false; advisorFallback = ''; subagents = $false; compactAt = $compactAt }
         foreach ($source in @($models.complexities.$name, $changes.$name)) {
             if (-not $source) {
                 continue
@@ -96,12 +99,16 @@ function Get-Complexities($models, $config, $settings) {
             if ($source.advisorFallback) {
                 $entry.advisorFallback = [string]$source.advisorFallback
             }
+            if ($null -ne $source.subagents) {
+                $entry.subagents = [bool]$source.subagents
+            }
             if ($null -ne $source.compactAt) {
                 $entry.compactAt = ConvertTo-CompactAt $source.compactAt "complexity '$name'" $range
             }
         }
         $entry.baseAdvisor = $entry.advisor
         $entry.baseFallback = $entry.advisorFallback
+        $entry.baseSubagents = $entry.subagents
         if ($paged.$name -and $null -ne $paged.$name.compactAt) {
             $entry.compactAt = ConvertTo-CompactAt $paged.$name.compactAt "settings.json, complexity '$name'" $range
         }
@@ -111,6 +118,9 @@ function Get-Complexities($models, $config, $settings) {
         }
         if ($paged.$name -and $null -ne $paged.$name.advisorFallback) {
             $entry.advisorFallback = [string]$paged.$name.advisorFallback
+        }
+        if ($paged.$name -and $null -ne $paged.$name.subagents) {
+            $entry.subagents = [bool]$paged.$name.subagents
         }
         if (-not $entry.description) {
             throw "complexity '$name' in scriptorium.json needs a description"
@@ -254,6 +264,13 @@ function Get-RunCap($models, $config) {
 function Get-ComplexityCompactAt($complexities, [string] $name) {
     $entry = @($complexities | Where-Object { $_.name -eq $name }) + @($complexities | Where-Object { $_.name -eq 'medium' })
     return [int]$entry[0].compactAt
+}
+
+# Whether a run of a ticket's complexity may start subagents (docs/CONFIG.md, Subagents), from the list
+# Get-Complexities gives; medium's for a name not in it, as the compact size.
+function Get-ComplexitySubagents($complexities, [string] $name) {
+    $entry = @($complexities | Where-Object { $_.name -eq $name }) + @($complexities | Where-Object { $_.name -eq 'medium' })
+    return [bool]$entry[0].subagents
 }
 
 # A complexity's candidate models, best first, from the list Get-Complexities gives; none for a name not in it.

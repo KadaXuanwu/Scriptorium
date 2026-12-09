@@ -210,7 +210,8 @@ candidate names after `@` (`<model>@high`). Runs use the plan logins, never an A
 every model: a ticket on a dearer model reaches the stop line sooner.
 
 **A worker's mapping:** the owner's picks are each worker's. The worker's Config on the page sets, for each
-complexity, the model and effort of that worker's runs, their compact size and their advisor ([APP.md](APP.md),
+complexity, the model and effort of that worker's runs, their compact size, their advisor and whether they may
+start subagents ([APP.md](APP.md),
 Workers, Config; Settings, `workers.<id>.mapping`). One function gives a worker's mapping to the worker script and
 the page: `Get-WorkerMapping` in [project.ps1](../project.ps1).
 
@@ -352,6 +353,8 @@ between runs.
   - `complexities.<name>.advisorFallback`: the effort of a run of the complexity without its advisor, an effort of
     `models.json`'s `efforts`, or `""` for the same effort (Without the advisor). Over the files' value, and taken
     away when it equals it.
+  - `complexities.<name>.subagents`: whether a run of the complexity may start subagents, `true` or `false`, over
+    the files' `subagents` ([CONFIG.md](CONFIG.md), Subagents). Taken away when it equals the files' value.
   - `advisor.model`: the advisor's model, a model of `models.json`, over `models.json`'s `advisor.model`. Taken away
     for `models.json`'s own.
 - `color`: the project's colour on the page, `#rrggbb` ([APP.md](APP.md), Details). Left out: a colour from the

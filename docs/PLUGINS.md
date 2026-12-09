@@ -245,6 +245,7 @@ A hook that throws on a log never loses a run's end: the run then counts as one 
 | `Model`, `Effort` | the run's model and effort (`''` with no efforts) |
 | `Advisor` | the advisor's model, `''` for none |
 | `CompactAt` | the context size at which the run compacts, 0 for none |
+| `Subagents` | `$true` when the run may start subagents ([CONFIG.md](CONFIG.md), Subagents). The same for the run and for the compaction of its session |
 | `Cap` | the cap of one run, 0 for none, in the unit that the provider's README names for `runCap` |
 | `Login` | the folder of the account's login, `''` for the command-line login |
 | `Name` | the worker's name on the page ("Worker 2" when the owner gave none), for a provider that names its sessions |
@@ -323,10 +324,11 @@ provider may keep values of its own there.
 | Key | Needed | What |
 | --- | ------ | ---- |
 | `models` | yes | each model the page offers: its `effort` when a pick names none, its `title` on the page, and its own `efforts` where it takes only some of the list (`[]`: none) |
-| `complexities` | yes | for `low`, `medium`, `high` and `design` (the base's four, [QUEUE.md](QUEUE.md), Complexities) the candidate models, best first, each `model` or `model@effort`; `advisor` for the ones whose runs get the advisor. A complexity of the provider's own needs a `description` |
+| `complexities` | yes | for `low`, `medium`, `high` and `design` (the base's four, [QUEUE.md](QUEUE.md), Complexities) the candidate models, best first, each `model` or `model@effort`; `advisor` for the ones whose runs get the advisor; `subagents` for the ones whose runs may start subagents. A complexity of the provider's own needs a `description` |
 | `efforts` | no | the efforts a run can have. Left out: runs have no effort. A tool whose command line names a model and its effort as one name lists them apart here and joins them in `GetCommand` |
 | `effort` | no | the effort of a model that `models` does not list |
 | `advisor` | no | `model`: the advisor's model. Left out: no advisor |
+| `subagents` | no | `true`: the tool's runs can start subagents, and `GetCommand` gives a run the means only with `Run.Subagents` ([CONFIG.md](CONFIG.md), Subagents). Left out: the page shows no Subagents switch |
 | `compactAt`, `compactRange` | no | the default compact size, and the least and the most the tool takes ([CONFIG.md](CONFIG.md), The compact size). Left out: runs get no compact size |
 | `runCap` | no | the default cap of one run, in the tool's own count. The base reads no unit into it and hands it on as `Run.Cap`, so the provider's README names the unit. A project's `runCap` in `scriptorium.json` goes over it ([CONFIG.md](CONFIG.md)). Left out of both: no cap |
 | `windows` | no | the usage windows of its plans, by the names its readings use. Left out: no budget |

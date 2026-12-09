@@ -40,7 +40,7 @@ settings ([QUEUE.md](QUEUE.md), Settings).
 
 A ticket's `complexity:<name>` label picks the model and effort of its run. Scriptorium has four: `low`, `medium`,
 `high` and `design`. Their models are in the provider's `models.json` ([PLUGINS.md](PLUGINS.md), A provider).
-What this file says of models, the advisor, the compact size and the run cap holds for the project's default provider. A worker on
+What this file says of models, the advisor, subagents, the compact size and the run cap holds for the project's default provider. A worker on
 another coding tool takes only the names and descriptions of the project's own complexities from here
 ([QUEUE.md](QUEUE.md), Complexities). The picks of a worker's own mapping go over this file's, on any tool
 ([QUEUE.md](QUEUE.md), Models, A worker's mapping).
@@ -53,12 +53,33 @@ An entry under `complexities` changes one of the four or adds one of the project
 | `models` | The models its runs use, each as `model@effort`, the first that the account still has. Left out for a complexity of the project's own: the models of `medium` |
 | `advisor` | `true`: its runs may ask the advisor model |
 | `advisorFallback` | The effort its runs get when the account has no advisor left |
+| `subagents` | `true`: its runs may start subagents (Subagents, below) |
 | `compactAt` | The compact size of its runs, where it is not the project's |
 
 `setup.ps1` makes the label of each complexity. The page shows every complexity with its model in each worker's
 Config. There the owner can pick another model and effort for a complexity on that worker, and the pick goes over
 `models` ([QUEUE.md](QUEUE.md), Models, A worker's mapping). The worker's advisor switch and fallback effort go over
-`advisor` and `advisorFallback` in the same way. A complexity of the project's own stands between `high` and `design`.
+`advisor` and `advisorFallback` in the same way, and its Subagents switch over `subagents`. A complexity of the
+project's own stands between `high` and `design`.
+
+## Subagents
+
+A subagent is a second session that a run starts for one part of its work. The run reads only its answer. A project
+needs one where a part must start cold: a check of a text by a reader that did not see it written. A provider whose
+tool has no such switch has none (no `subagents` in its `models.json`), and this part does not apply.
+
+A run may start subagents when its ticket's complexity has `subagents`, from the first of these that has a value:
+
+1. The pick in the worker's mapping: the Subagents switch in the worker's Config ([QUEUE.md](QUEUE.md), Settings,
+   `workers.<id>.mapping`).
+2. The complexity's `subagents` in `scriptorium.json`.
+3. The complexity's `subagents` in the provider's `models.json`.
+
+With none of them, it may not. The tool that starts subagents costs tokens on every turn of a run that has it, and
+each subagent's work comes on top: the provider's README has the numbers. So give it to the complexities that need
+it, not to all.
+
+A run reads the value at each start. A ticket that waits on the owner gets the new value when it goes on.
 
 ## The compact size
 
