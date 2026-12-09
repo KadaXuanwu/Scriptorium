@@ -369,7 +369,7 @@ Each project's settings, then the info text. An older address `#info` opens this
 **The colour:** one head for each project, in the order of the projects: the project's mark and its colour (`color`).
 The colour field picks one, and saves at once in the project's `.queue/settings.json` ([QUEUE.md](QUEUE.md),
 Settings); Default colour goes back to the colour from the project's name. The mark, a worker's project choice and
-the Queue's select, set to the project, show this colour. With one project on the PC there is no head: nothing shows
+the pick with one project ticked, show this colour. With one project on the PC there is no head: nothing shows
 a colour. The models of a complexity are each worker's, in its Config (Workers).
 
 **Hand back:** under each project's head, the hours a usage limit may hold a ticket before it goes back to the queue
@@ -408,10 +408,11 @@ queue and page server ([README.md](../README.md), Limits); the page loads them a
 
 - **Workers:** the workers of every project stand side by side, in the owner's order (Workers, Order).
 - **Questions, Queue and History:** one list of every project. In the Queue a project's own order stays, and between
-  the projects the priority decides. Every tab has the same select at the right end of the title's line: All and each
-  project, on Workers, Questions, Queue and History with its count of workers, questions, queued tickets or merged PRs.
-  A project shows only that project's workers (Enable All and Pause all act on them), lists, totals, Details settings
-  and info text. Accounts are the PC's, so the select changes nothing there. All tabs share the choice, and it stays on
+  the projects the priority decides. Every tab has the same pick at the right end of the title's line: a list with a
+  tick for All and for each project, on Workers, Questions, Queue and History with its count of workers, questions,
+  queued tickets or merged PRs. Ticking projects shows only those projects' workers (Enable All and Pause all act on
+  them), lists, totals and Details settings; with one project ticked the info text is that project's. Ticking every
+  project, or All, shows all of them. Accounts are the PC's, so the pick changes nothing there. All tabs share the choice, and it stays on
   the device; the tab counters count the project shown (Accounts, the PC's, counts every project).
 - **The mark:** while the PC has two projects or more, each worker, question, ticket and history row carries its
   project's name, in its project's colour (Details). A worker's mark is its project choice (Workers, The project

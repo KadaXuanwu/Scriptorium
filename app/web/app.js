@@ -41,7 +41,9 @@ const drawn = new WeakMap();
 let drag = null;
 function put(el, html) {
   const active = document.activeElement;
-  if (el.contains(active) && active.matches('textarea, select, input')) return;
+  if (el.contains(active) && active.matches('textarea, select, input:not([data-shown])')) return;
+  // An open project list stays open: its ticks are set by the change itself, and the rest is drawn when it closes.
+  if (el.querySelector('.pick-list:popover-open')) return;
   if (drag && el.contains(drag.card)) return;
   if (drawn.get(el) === html) return;
   const open = [...el.querySelectorAll('details[open][data-key]')].map((d) => d.dataset.key);
@@ -799,10 +801,12 @@ function count(id, n, hot) {
 
 const quiet = (text) => `<div class="quiet">${text}</div>`;
 
-// Every tab shows every project ('') or the one its select names: one choice for all tabs, kept on the device.
+// Every tab shows every project ([]) or the ones its list ticks: one choice for all tabs, kept on the device.
 const keep = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* private mode */ } };
 const kept = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } };
-let shownOf = kept('scriptorium-queue') || '';
+// An older device kept one project's name, or '' for all.
+let shownOf = [].concat(kept('scriptorium-queue') || []);
+const isShown = (p) => !shownOf.length || shownOf.includes(p);
 
 // The owner's order of the worker and account cards (dragged on the page, kept in the PC's settings, so every device
 // shows it). A card not in it goes after the others: workers in the order of their numbers, accounts in the settings'
@@ -848,8 +852,9 @@ function render() {
   const working = workers.filter(({ item }) => item.activity === 'running').length;
   const stuck = all('stuck');
   const loaded = names.every((p) => states[p].github);
-  if (!names.includes(shownOf)) shownOf = '';
-  const shown = ({ p }) => !shownOf || p === shownOf;
+  shownOf = shownOf.filter((p) => names.includes(p));
+  if (shownOf.length === names.length) shownOf = [];
+  const shown = ({ p }) => isShown(p);
   // The tab counters are of the project the select shows, or of every project. Workers counts the workers with a run
   // in flight; Accounts (the PC's, so for every project) the accounts in use that are not out.
   const workersOf = workers.filter(shown);
@@ -863,15 +868,22 @@ function render() {
     accounts.some((a) => ['signedout', 'refused'].includes(a.status) && (a.own || a.uses.length)));
   document.title = (blocking.length ? `(${blocking.length}) ` : '') + 'Scriptorium' + (working ? ` · ${working} working` : '');
 
-  // Every tab has the same select at the same spot: every project, or one. Accounts are the PC's, so its select
-  // changes nothing there.
+  // Every tab has the same pick at the same spot: every project, or the ones ticked in its list. Accounts are the
+  // PC's, so the pick changes nothing there.
   // All and each project, each with the count of its items in `list` when the tab has one.
-  const projectPick = (label, list) => (names.length > 1 ? `<select data-shown${shownOf ? ` class="of" style="--of:${colorOf(shownOf)}"` : ''} aria-label="${label}">${
-    [['', 'All'], ...names.map((p) => [p, p])].map(([value, text]) => `<option value="${esc(value)}"${shownOf === value ? ' selected' : ''}>${esc(text)}${
-      list ? ` · ${list.filter(({ p }) => !value || p === value).length}` : ''}</option>`).join('')}</select>` : '');
-  put($('workers-projects'), projectPick('The project of the workers', workers));
-  put($('accounts-projects'), projectPick('The project shown'));
-  put($('details-projects'), projectPick('The project of the details'));
+  const projectPick = (where, label, list) => {
+    if (names.length < 2) return '';
+    const count = (ps) => (list ? ` · ${list.filter(({ p }) => ps.includes(p)).length}` : '');
+    const one = shownOf.length === 1 ? shownOf[0] : '';
+    const title = !shownOf.length ? 'All' : one || `${shownOf.length} projects`;
+    return `<button class="pick${one ? ' of' : ''}"${one ? ` style="--of:${colorOf(one)}"` : ''} popovertarget="${where}-list" aria-label="${label}">${esc(title)}${
+      count(shownOf.length ? shownOf : names)}${icon('down')}</button>
+      <div class="pop pick-list" id="${where}-list" popover>${[['', 'All'], ...names.map((p) => [p, p])].map(([value, text]) => `<label><input type="checkbox" data-shown value="${esc(value)}"${
+      (value ? shownOf.includes(value) : !shownOf.length) ? ' checked' : ''}>${esc(text)}${count(value ? [value] : names)}</label>`).join('')}</div>`;
+  };
+  put($('workers-projects'), projectPick('workers-projects', 'The projects of the workers', workers));
+  put($('accounts-projects'), projectPick('accounts-projects', 'The projects shown'));
+  put($('details-projects'), projectPick('details-projects', 'The projects of the details'));
 
   const workersShown = workers.filter(shown);
   // No blocking (docs/APP.md, Workers): the PC's switch, so this address's own project gives and saves it.
@@ -882,7 +894,7 @@ function render() {
   put($('worker-list'), (drawEach(workersShown, workerCard) || quiet('No worker has reported yet.')) + addTile('worker', 'Add a worker'));
   if ($('config').open) drawConfig();
 
-  put($('questions-projects'), projectPick('The project of the questions', questions));
+  put($('questions-projects'), projectPick('questions-projects', 'The projects of the questions', questions));
   const blockingShown = blocking.filter(shown);
   const openShown = open.filter(shown);
 
@@ -901,8 +913,8 @@ function render() {
   // projects the priority decides.
   const rank = ({ item }) => (['P0', 'P1', 'P2'].indexOf(item.priority) + 4) % 4;
   const queued = all('queued');
-  put($('queue-projects'), projectPick('The project of the queue', queued));
-  const left = names.filter((p) => !shownOf || p === shownOf).map((p) => states[p].left)
+  put($('queue-projects'), projectPick('queue-projects', 'The projects of the queue', queued));
+  const left = names.filter(isShown).map((p) => states[p].left)
     .reduce((sum, l) => ({ count: sum.count + l.count, seconds: sum.seconds + l.seconds, cost: sum.cost + l.cost }), { count: 0, seconds: 0, cost: 0 });
   put($('queue-stats'), left.count ? `<span><b>${left.count}</b> tickets</span>
     ${left.seconds ? `<span><b>≈ ${Math.round(left.seconds / 3600)} h</b> of runs</span>` : ''}
@@ -927,7 +939,7 @@ function render() {
   if (code && $('login-code')) $('login-code').value = code;
 
   const merged = all('merged');
-  put($('history-projects'), projectPick('The project of the history', merged));
+  put($('history-projects'), projectPick('history-projects', 'The projects of the history', merged));
   put($('merged-list'), drawEach(merged.filter(shown).sort((a, b) => new Date(b.item.mergedAt) - new Date(a.item.mergedAt)), mergedRow) || quiet('None yet.'));
   put($('run-list'), drawEach(all('runs').filter(shown).sort((a, b) => b.item.at - a.item.at), runRow) || quiet('None yet.'));
 
@@ -937,7 +949,7 @@ function render() {
   // that changes never redraws a field of the settings.
   let settings;
   try {
-    settings = names.filter((p) => !shownOf || p === shownOf).map((p) => within(p, () => tagged(p, settingsBlock()))).join('');
+    settings = names.filter(isShown).map((p) => within(p, () => tagged(p, settingsBlock()))).join('');
   } catch (e) {
     settings = quiet('The settings could not be drawn from this state. Pull down or reload to fetch a new one.');
   }
@@ -946,12 +958,12 @@ function render() {
   let text;
   try {
     // With one project chosen, the text is that project's: its plugins, workers, questions and stuck runs.
-    const base = shownOf || home;
-    const several = names.length > 1 && !shownOf;
+    const base = shownOf.length === 1 ? shownOf[0] : home;
+    const several = names.length > 1 && shownOf.length !== 1;
     text = within(base, () => info({
       ...states[base], accounts: s.accounts, questions: questions.filter(shown).map(({ item }) => item), stuck: stuck.filter(shown).map(({ item }) => item),
       workers: workersShown.map(({ p, item }) => ({ ...item, project: several ? p : '' })),
-      per: names.filter((p) => !shownOf || p === shownOf).map((p) => ({ name: p, plugins: states[p].plugins, of: states[p] })),
+      per: names.filter(isShown).map((p) => ({ name: p, plugins: states[p].plugins, of: states[p] })),
     }));
   } catch (e) {
     text = quiet('The info could not be drawn from this state. Pull down or reload to fetch a new one.');
@@ -1287,12 +1299,12 @@ function sendStatus(project, worker, to, how) {
 
 // "all" is the workers of every project.
 // 'all' is every worker of the projects shown (the select).
-const statusTo = (project, worker, to, how) => Promise.all((worker === 'all' ? names.filter((p) => !shownOf || p === shownOf) : [project]).map((p) => sendStatus(p, worker, to, how)));
+const statusTo = (project, worker, to, how) => Promise.all((worker === 'all' ? names.filter(isShown) : [project]).map((p) => sendStatus(p, worker, to, how)));
 
 async function setStatus(project, worker, to) {
-  const views = worker === 'all' ? all('workers').filter(({ p }) => !shownOf || p === shownOf).map(({ item }) => item)
+  const views = worker === 'all' ? all('workers').filter(({ p }) => isShown(p)).map(({ item }) => item)
     : states[project].workers.filter((w) => w.id === worker);
-  const who = worker === 'all' ? `all workers${shownOf ? ` of ${shownOf}` : ''}` : `worker ${worker}`;
+  const who = worker === 'all' ? `all workers${shownOf.length ? ` of ${shownOf.join(', ')}` : ''}` : `worker ${worker}`;
   // No choice while no run works: a pause only keeps a held run from resuming. 'checkpoint' ends no process ('now'
   // would end a held run's compaction). A disable still asks: After the ticket lets a held run resume and finish.
   if (to === 'active' || (!views.some(working) && (to === 'paused' || !views.some((w) => w.run)))) {
@@ -1849,13 +1861,19 @@ document.addEventListener('touchcancel', endPull);
 document.addEventListener('touchmove', (e) => { if (hold?.armed || drag?.armed) e.preventDefault(); }, { passive: false });
 document.addEventListener('contextmenu', (e) => { if (hold || drag) e.preventDefault(); });
 
+// A project list that closes draws its pick (put holds it while open). The toggle event does not bubble.
+document.addEventListener('toggle', (e) => { if (e.newState === 'closed' && e.target.matches?.('.pick-list')) draw(false); }, true);
+
 document.addEventListener('change', async (e) => {
   const data = e.target.dataset;
   const project = projectOf(e.target);
   if (data.shown !== undefined) {
-    shownOf = e.target.value;
+    // All clears the ticks; a project adds or drops itself. Every project ticked is All.
+    const p = e.target.value;
+    shownOf = !p ? [] : e.target.checked ? [...shownOf, p] : shownOf.filter((q) => q !== p);
+    if (shownOf.length === names.length) shownOf = [];
     keep('scriptorium-queue', shownOf);
-    e.target.blur();
+    e.target.closest('.pick-list').querySelectorAll('input').forEach((i) => { i.checked = i.value ? shownOf.includes(i.value) : !shownOf.length; });
     draw(false);
   } else if (data.assign) {
     e.target.blur();
