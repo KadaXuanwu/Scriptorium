@@ -427,6 +427,22 @@ function Set-ComplexityAdvisor($settings, $models, $complexities, [string] $name
     return $settings
 }
 
+# The owner's subagents switch of a complexity in a worker's mapping ($settings: Get-MappingToEdit; docs/QUEUE.md,
+# Settings, `complexities.<name>.subagents`). A value equal to the files' (`baseSubagents`) is not saved.
+# $complexities: the list with these picks (project.ps1, Get-Complexities).
+function Set-ComplexitySubagents($settings, $complexities, [string] $name, [bool] $on) {
+    $entry = $complexities | Where-Object { $_.name -ceq $name } | Select-Object -First 1
+    if (-not $entry) {
+        throw "no complexity $name"
+    }
+    if ($on -ne [bool]$entry.baseSubagents) {
+        Get-ComplexitySettings $settings $name | Add-Member -NotePropertyName subagents -NotePropertyValue $on -Force
+    } elseif ($settings.complexities -and $settings.complexities.$name) {
+        $settings.complexities.$name.PSObject.Properties.Remove('subagents')
+    }
+    return $settings
+}
+
 # The owner's pick of the advisor's model in a worker's mapping ($settings: Get-MappingToEdit; docs/QUEUE.md,
 # Settings, `advisor.model`): a model of models.json's list. models.json's own `advisor.model` is not saved.
 function Set-AdvisorModel($settings, $models, [string] $model) {
@@ -1238,6 +1254,7 @@ function New-Snapshot($data) {
                 models = @($list.models.PSObject.Properties | ForEach-Object { $_.Name }); efforts = @($list.efforts | Where-Object { $_ })
                 perModel = Get-OwnEfforts $list
                 compactRange = @($list.compactRange | Where-Object { $_ }); advisor = [string]$list.advisor.model
+                subagents = ($list.subagents -eq $true)
                 windows = @(@($WindowSeconds.Keys) + @($ModelWindows.Keys) | ForEach-Object {
                     @{ name = $_; title = [string]$WindowTitles[$_]; models = $ModelWindows.Contains($_); apart = [bool]($ModelWindows.Contains($_) -and $ModelWindows[$_].apart); keep = ($_ -eq $KeepWindow)
                         seconds = $(if ($ModelWindows.Contains($_)) { [long]$ModelWindows[$_].seconds } else { [long]$WindowSeconds[$_] }) }
@@ -1278,7 +1295,8 @@ function New-Snapshot($data) {
         # effort its runs use on its coding tool (the settings' `model`, else the complexity's first candidate) and
         # the same without the owner's pick (`base`); its advisor (none for a run on the advisor's own model), the
         # advisor switch (`advisorOn`) and fallback effort with the files' (`baseAdvisor`, `baseFallback`); its
-        # compact size; and the PR jobs it holds while it is off.
+        # subagents switch with the files' (`baseSubagents`); its compact size; and the PR jobs it holds while it is
+        # off.
         $view.takes = @($list | ForEach-Object {
             $pick = if ($override) { $override } else { [string]@($_.models)[0] }
             $run = Split-Pick $toolModels $pick
@@ -1289,6 +1307,7 @@ function New-Snapshot($data) {
                 advisor = $(if ($_.advisor -and $rule.model -and $rule.model -ne $run.model) { $rule.model } else { '' })
                 advisorOn = [bool]$_.advisor; advisorFallback = [string]$_.advisorFallback
                 baseAdvisor = [bool]$_.baseAdvisor; baseFallback = [string]$_.baseFallback
+                subagents = [bool]$_.subagents; baseSubagents = [bool]$_.baseSubagents
                 compactAt = $_.compactAt; jobs = 0 }
         })
         # A run in flight: working, or waiting in paused.json for a limit reset, for room under the workers' limit

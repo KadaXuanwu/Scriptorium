@@ -18,6 +18,7 @@
   "compactRange": [67000, 967000],
   "runCap": 60,
   "advisor": { "model": "deep-1" },
+  "subagents": true,
   "windows": {
     "short": { "title": "5 hours", "seconds": 18000, "stopAt": 0.98, "pickUp": { "S": 0.90, "M": 0.75, "L": 0.50 }, "after": "side-1@high" },
     "long": { "title": "Week", "seconds": 604800, "stopAt": 1.0, "keep": true },

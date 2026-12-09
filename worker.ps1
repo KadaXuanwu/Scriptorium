@@ -1372,11 +1372,15 @@ function Invoke-Worker($job, [string] $log, $paused) {
     # What the provider starts the run from (docs/PLUGINS.md, GetCommand): the same for the run and for the compaction
     # of its session (Compress-Session). The cap of one run (docs/QUEUE.md, The cap of a run) and the compact size of
     # the job's complexity (docs/CONFIG.md, The compact size) are 0 for none.
-    $compactAt = Get-ComplexityCompactAt (Get-ProjectComplexities) $job.Complexity
+    # Whether the run may start subagents is read at each start, not kept with a held session as the advisor is: the
+    # owner's switch then reaches a ticket that waits on it.
+    $complexities = Get-ProjectComplexities
+    $compactAt = Get-ComplexityCompactAt $complexities $job.Complexity
     $runCap = Get-RunCap (Read-Models) (Get-ProviderConfig $config $isDefault)
     $run = @{
         Prompt = $prompt; Session = $session; Model = $model; Effort = $effort; Advisor = $advisor
         CompactAt = $compactAt; Cap = $runCap; Login = [string]$configDir; Name = [string]$settings.name
+        Subagents = Get-ComplexitySubagents $complexities $job.Complexity
         # The base's commands, the project's and the plugins', then the tool rules in the provider's own syntax.
         Commands = @(Get-RunCommands $config $given); Tools = @(Get-RunTools $config $given); McpServers = $given.McpServers
         # The playbooks, the project's rules and the usage warning stay in the clone.

@@ -141,6 +141,21 @@ Assert-Equal "$(($other | ForEach-Object { $_.name }) -join ',') $($castle.model
 $paged = Get-Complexities $models $own ('{ "complexities": { "review": { "compactAt": 90000 }, "low": { "compactAt": 300000 }, "gone": { "compactAt": 1 } } }' | ConvertFrom-Json)
 Assert-Equal "$(Get-ComplexityCompactAt $paged 'low') $(Get-ComplexityCompactAt $paged 'review') $(Get-ComplexityCompactAt $paged 'high')" '300000 90000 250000' 'the page''s compact size over the project''s'
 Assert-Equal $review.compactAt 400000 'the page gets each compact size'
+# Subagents (docs/CONFIG.md, Subagents): off unless a file says on; the worker's pick goes over the files', to off
+# too; a name not in the list has medium's. The owner's switch is saved only where it differs from the files'.
+$agents = '{ "complexities": { "review": { "description": "A second look", "subagents": true } } }' | ConvertFrom-Json
+$filed = @(Get-Complexities $models $agents)
+$picked = @(Get-Complexities $models $agents ('{ "complexities": { "review": { "subagents": false }, "medium": { "subagents": true } } }' | ConvertFrom-Json))
+Assert-Equal "$(Get-ComplexitySubagents $filed 'review') $(Get-ComplexitySubagents $filed 'low') $(Get-ComplexitySubagents $filed 'none')" 'True False False' 'subagents for the complexity that the file names, and for no other'
+Assert-Equal "$(Get-ComplexitySubagents $picked 'review') $(Get-ComplexitySubagents $picked 'medium') $(Get-ComplexitySubagents $picked 'none') $(($picked | Where-Object { $_.name -eq 'review' }).baseSubagents)" 'False True True True' 'the worker''s pick over the file''s, and medium''s for a name not in the list'
+$switched = Set-ComplexitySubagents ('{}' | ConvertFrom-Json) $filed 'low' $true
+$switched = Set-ComplexitySubagents $switched $filed 'review' $false
+Assert-Equal ($switched.complexities | ConvertTo-Json -Compress) '{"low":{"subagents":true},"review":{"subagents":false}}' 'a switch that differs from the files is saved'
+$switched = Set-ComplexitySubagents $switched $filed 'review' $true
+Assert-Equal ($switched.complexities | ConvertTo-Json -Compress) '{"low":{"subagents":true},"review":{}}' 'the files'' value leaves no key'
+$threw = $false
+try { Set-ComplexitySubagents $switched $filed 'none' $true | Out-Null } catch { $threw = $true }
+Assert-Equal $threw $true 'no switch for a complexity not in the list'
 # Only a size within the provider's range (models.json, `compactRange`): a size written as '250k' was once read as
 # the least without a word. Any size where the provider gives no range.
 Assert-Equal "$(ConvertTo-CompactAt 67000 'x' @(67000, 967000)) $(ConvertTo-CompactAt '967000' 'x' @(67000, 967000)) $(ConvertTo-CompactAt 5 'x')" '67000 967000 5' 'the ends of the range, and any size without one'

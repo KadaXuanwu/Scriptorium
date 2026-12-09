@@ -204,9 +204,10 @@ const toolsOfPc = () => [...new Set(names.flatMap((p) => [states[p]?.provider, .
 // compact size. A snapshot from before `compactRange` counts as having one.
 const toolHas = (s) => ({ efforts: (s?.efforts || []).length > 0, advisor: Boolean(s?.advisor?.model || s?.advisor?.base),
   compact: !s?.compactRange || s.compactRange.length === 2 });
-// The same of one coding tool (toolView), for a worker's mapping. A snapshot from before a tool had these lists has
-// none of the three: its rows show the model alone.
-const mappingHas = (tool) => ({ efforts: (tool?.efforts || []).length > 0, advisor: Boolean(tool?.advisor), compact: tool?.compactRange?.length === 2 });
+// The same of one coding tool (toolView), for a worker's mapping, and whether its runs can start subagents. A snapshot
+// from before a tool had these lists has none of them: its rows show the model alone.
+const mappingHas = (tool) => ({ efforts: (tool?.efforts || []).length > 0, advisor: Boolean(tool?.advisor), compact: tool?.compactRange?.length === 2,
+  subagents: Boolean(tool?.subagents) });
 // The efforts one model of a coding tool takes: its own list where its models.json gives one (`perModel`), else the tool's.
 const effortsOf = (tool, model) => tool?.perModel?.[model]?.efforts || tool?.efforts || [];
 // `tool` is its view (toolView): the tag has the colour and the icon of its provider's manifest, where it has them, and
@@ -386,7 +387,8 @@ function workerCard(worker) {
 // mapping. Above it, Active or Passive (`workers.<id>.passive`); a passive worker's complexity switches do not count
 // (limits.ps1, Test-ComplexityOff), so they are no buttons then.
 // The mapping is the worker's own, for the coding tool it is on, or another worker's that it follows: a row for each
-// complexity with its model and effort, its compact size, its advisor switch and its effort without the advisor. The
+// complexity with its model and effort, its compact size, its advisor switch and its effort without the advisor, and
+// its subagents switch. The
 // lists are the tool's models.json's (toolView), with the value in use always among them: a list without it would
 // show its first entry. The models have the base's own too (`base`, which a project may name outside the list), so
 // the way back is always there. A pick that is not the base's shows the base's under it. A row that the worker
@@ -416,13 +418,18 @@ function mappingRow(worker, t, tool, has) {
   const notes = [t.base && (t.base.model !== t.model || (has.efforts && t.base.effort !== t.effort))
     && `Default: ${esc(modelName(t.base.model))}${has.efforts ? ` · ${esc(t.base.effort)}` : ''}`,
   has.advisor && t.baseAdvisor != null && (t.baseAdvisor !== on || (t.baseFallback || '') !== fallback)
-    && `Default: ${t.baseAdvisor ? `advisor, ${esc(fallbackName(t.baseFallback))}` : 'no advisor'}`].filter(Boolean);
+    && `Default: ${t.baseAdvisor ? `advisor, ${esc(fallbackName(t.baseFallback))}` : 'no advisor'}`,
+  has.subagents && t.baseSubagents != null && t.baseSubagents !== Boolean(t.subagents)
+    && `Default: ${t.baseSubagents ? 'subagents' : 'no subagents'}`].filter(Boolean);
   // Only what the coding tool has (mappingHas): with no efforts or no compact size the field keeps its place, unseen;
   // with no advisor the row has none.
   const advisor = !has.advisor || t.model === worker.mapping?.advisor ? ''
     : `<button class="take${on ? ' on' : ''}" data-advisor="${name}" data-worker="${id}" aria-pressed="${on}" aria-label="Advisor of a ${name} run"${locked}>${icon(on ? 'check' : 'lock')}<span><b>Advisor</b></span></button>
       <select data-fallback="${name}" data-worker="${id}" aria-label="Effort of a ${name} run without the advisor"${on && !t.linked ? '' : ' disabled'}>${
   ['', ...(tool?.efforts || [])].map((e) => `<option value="${esc(e)}"${e === fallback ? ' selected' : ''}>${esc(fallbackName(e))}</option>`).join('')}</select>`;
+  // Behind the advisor's list, which counts on standing right after the advisor's switch (style.css).
+  const subagents = !has.subagents ? ''
+    : `<button class="take subagents${t.subagents ? ' on' : ''}" data-subagents="${name}" data-worker="${id}" aria-pressed="${Boolean(t.subagents)}" aria-label="Subagents of a ${name} run" title="Its runs ${t.subagents ? 'may' : 'may not'} start subagents"${locked}>${icon(t.subagents ? 'check' : 'lock')}<span><b>Subagents</b></span></button>`;
   const [least, most] = has.compact ? tool.compactRange : [0, 0];
   const jobs = !t.on && t.jobs ? `<small>holds ${t.jobs} PR job${t.jobs === 1 ? '' : 's'}</small>` : '';
   // The description is behind an (i) button: a popover that a tap outside closes, so a phone keeps the row short.
@@ -436,7 +443,7 @@ function mappingRow(worker, t, tool, has) {
     <select data-run-effort="${name}" data-worker="${id}" aria-label="Effort of a ${name} run"${has.efforts ? locked : ' class="none" disabled'}>${pickList(effortsOf(tool, t.model), t.effort, (v) => v)}</select>
     <label class="compact${has.compact ? '' : ' none'}"><input type="number"${has.compact && !t.linked ? '' : ' disabled'} inputmode="numeric" min="${Math.round(least / 1000)}" max="${Math.round(most / 1000)}" step="1" value="${Math.round((t.compactAt || 0) / 1000)}"
       data-compact="${name}" data-worker="${id}" aria-label="Thousands of tokens at which a ${name} run compacts its context">k tokens</label>
-    ${notes.length ? `<small>${notes.join(' · ')}</small>` : ''}${advisor}</div>`;
+    ${notes.length ? `<small>${notes.join(' · ')}</small>` : ''}${advisor}${subagents}</div>`;
 }
 
 // Whose mapping a worker uses: its own, or that of another worker on the same coding tool, in any project. Not a
@@ -1498,6 +1505,14 @@ document.addEventListener('click', async (e) => {
     });
   } else if (data.advisor) {
     await setAdvisor(project, target.closest('.config-row'), data.worker, data.advisor, target.getAttribute('aria-pressed') !== 'true');
+  } else if (data.subagents) {
+    // Whether a complexity's runs may start subagents, in a worker's mapping.
+    const on = target.getAttribute('aria-pressed') !== 'true';
+    await act(project, { action: 'subagents', worker: data.worker, complexity: data.subagents, on }, {
+      keys: [`mapping:${data.worker}:${data.subagents}`],
+      apply: (s) => { takeOf(s, data.worker, data.subagents).subagents = on; },
+      done: (s) => Boolean(takeOf(s, data.worker, data.subagents)?.subagents) === on,
+    });
   } else if (data.colorReset !== undefined) {
     await setColor(project, '');
   } else if (data.how) {

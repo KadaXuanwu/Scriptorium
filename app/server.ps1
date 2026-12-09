@@ -925,6 +925,15 @@ function Invoke-Action($request) {
             Save-Settings $context.settings
             return "advisor: worker $worker $name $(if ($request.on) { 'on' } else { 'off' }) $($request.fallback)"
         }
+        'subagents' {
+            # Whether a complexity's runs may start subagents, in a worker's mapping (state.ps1,
+            # Set-ComplexitySubagents).
+            $name = [string]$request.complexity
+            $context = Get-MappingContext $worker
+            Set-ComplexitySubagents (Get-MappingRow $context $worker $name) $context.complexities $name ([bool]$request.on) | Out-Null
+            Save-Settings $context.settings
+            return "subagents: worker $worker $name $(if ($request.on) { 'on' } else { 'off' })"
+        }
         'advisor-model' {
             # The advisor's model in a worker's mapping (state.ps1, Set-AdvisorModel).
             $context = Get-MappingContext $worker

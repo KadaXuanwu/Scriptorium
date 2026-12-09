@@ -125,7 +125,8 @@ worker the complexity switches do not count, so they are names only.
 
 **The mapping** is the rest of the config: how this worker runs each complexity ([QUEUE.md](QUEUE.md), Models, A
 worker's mapping). Each change saves at once in the PC's settings (`workers.<id>.mapping`) and counts from the
-worker's next run. A run in progress or on hold keeps its model, its effort and its advisor.
+worker's next run. A run in progress or on hold keeps its model, its effort and its advisor. A run on hold takes the
+Subagents switch as it is when it goes on.
 
 - **Mapping,** the list at the top: Its own, or Same as another worker on the same coding tool, in any project. A
   worker whose own links lead back to this one is not in the list. A link takes the worker's own picks for this tool
@@ -143,17 +144,21 @@ worker's next run. A run in progress or on hold keeps its model, its effort and 
     no advisor left (`complexities.<name>.advisorFallback`): an effort, or the same effort. A value that differs from
     the files shows theirs under it as Default. A complexity that runs on the advisor's own model has no advisor: the
     row shows none.
+  - **Subagents** is a switch (`complexities.<name>.subagents`): on, a run of the complexity may start subagents
+    ([CONFIG.md](CONFIG.md), Subagents). A value that differs from the files shows theirs under it as Default.
 - **The advisor's model** (`advisor.model`): a list of the models of `models.json`, with the default under it when the
   pick differs.
-- **Only what the worker's coding tool has:** with no efforts, no compact size or no advisor in its `models.json`,
-  the rows show no field for it. A tool with none of the three has a model for each complexity and nothing else.
+- **Only what the worker's coding tool has:** with no efforts, no compact size, no advisor or no subagents in its
+  `models.json`, the rows show no field for it. A tool with none of them has a model for each complexity and nothing
+  else.
 - **Two groups:** the rows the worker has in every project come first. A project's own complexities stand apart
   below them, under "Only in" and the project's mark: the worker has these rows only in this project, and their picks
   wait here when it moves away. When the worker follows a worker of another project, these rows stay its own.
 - **A line when the settings set `model`:** that model goes over the mapping, for every run of the project on its
   default coding tool.
 
-On a phone a complexity has three lines: its name and compact size, its model and effort, then its advisor.
+On a phone a complexity has four lines: its name and compact size, its model and effort, its advisor, then its
+Subagents switch.
 
 Each card has two slots:
 

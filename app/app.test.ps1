@@ -132,8 +132,8 @@ Assert-Equal (($shown.workers | ForEach-Object { "$($_.id)=$($_.provider)/$($_.t
 Assert-Equal "$($shown.provider) | $($shown.tools.bare.title) $($shown.tools.bare.hooks.Count) $(($shown.tools.bare.windows | ForEach-Object { $_.name }) -join ',') | $($shown.tools.test.hooks.Count) $($shown.tools.test.windows.Count)" 'The test provider | The bare provider 0 month | 9 5' 'the default tool, and each tool with its features and windows'
 # What a worker's mapping offers is its own tool's: the bare one has no efforts, no compact size and no advisor.
 $bareTake = $shown.workers[0].takes[0]
-Assert-Equal "$($shown.tools.bare.models -join ',') $($shown.tools.bare.efforts.Count) $($shown.tools.bare.compactRange.Count) '$($shown.tools.bare.advisor)' | '$($bareTake.effort)' $($bareTake.compactAt) '$($bareTake.advisor)' '$($shown.workers[0].mapping.advisor)'" "only 0 0 '' | '' 0 '' ''" 'a tool with no efforts, no compact size and no advisor'
-Assert-Equal "$($shown.tools.test.models.Count) $($shown.tools.test.efforts.Count) $($shown.tools.test.compactRange -join '-') $($shown.tools.test.advisor) $($shown.modelTitles.'deep-1')" '5 5 67000-967000 deep-1 Deep 1' 'a tool with all of them'
+Assert-Equal "$($shown.tools.bare.models -join ',') $($shown.tools.bare.efforts.Count) $($shown.tools.bare.compactRange.Count) '$($shown.tools.bare.advisor)' $($shown.tools.bare.subagents) | '$($bareTake.effort)' $($bareTake.compactAt) '$($bareTake.advisor)' '$($shown.workers[0].mapping.advisor)'" "only 0 0 '' False | '' 0 '' ''" 'a tool with no efforts, no compact size, no advisor and no subagents'
+Assert-Equal "$($shown.tools.test.models.Count) $($shown.tools.test.efforts.Count) $($shown.tools.test.compactRange -join '-') $($shown.tools.test.advisor) $($shown.tools.test.subagents) $($shown.modelTitles.'deep-1')" '5 5 67000-967000 deep-1 True Deep 1' 'a tool with all of them'
 # A model with efforts of its own (tests/provider: mid-1) has them in the snapshot, as a list through the JSON too,
 # with the effort its pick gets when it names none; a model without them has no entry.
 $perModel = (Json $shown).tools.test.perModel
@@ -270,7 +270,7 @@ Assert-Equal "$($take.model) $($take.effort)" 'main-1 medium' 'a worker''s own m
 # Details: the project's colour (a valid one only) and the settings' `model`. A worker's mapping: the advisor's model
 # with its default, and each complexity's advisor switch as the owner set it, apart from the advisor that its run gets.
 $owner = '{"color":"#A0B1C2","workers":{"1":{"mapping":{"test":{"advisor":{"model":"main-1"},
-    "complexities":{"design":{"advisor":true},"low":{"advisor":true,"advisorFallback":"max"}}}}}}}' | ConvertFrom-Json
+    "complexities":{"design":{"advisor":true,"subagents":true},"low":{"advisor":true,"advisorFallback":"max"}}}}}}}' | ConvertFrom-Json
 $details = New-Snapshot @{ now = 10; slug = 'o/r'; runs = @(); workers = $idle; settings = $owner }
 $mapping = $details.workers[0].mapping
 Assert-Equal "$($details.color) '$($mapping.follows)' $($mapping.end) $($mapping.advisor) $($mapping.baseAdvisor)" "#a0b1c2 '' 1 main-1 deep-1" 'the colour, and the advisor''s model of the worker''s mapping'
@@ -279,6 +279,7 @@ $low = $details.workers[0].takes | Where-Object { $_.name -eq 'low' }
 Assert-Equal "$($low.advisorOn) $($low.advisorFallback) $($low.baseAdvisor) '$($low.baseFallback)' '$($low.advisor)' $($low.linked) $($low.own)" "True max False '' '' False False" 'on, and no advisor for a run on the advisor''s own model'
 $design = $details.workers[0].takes | Where-Object { $_.name -eq 'design' }
 Assert-Equal "$($design.advisorOn) $($design.baseAdvisor) $($design.advisor) $($design.compactAt) $($design.description -ne '')" 'True False main-1 250000 True' 'a complexity that the owner gave the advisor'
+Assert-Equal "$($design.subagents) $($design.baseSubagents) $($low.subagents)" 'True False False' 'and subagents, which no other complexity has'
 # A worker that follows another shows that worker's picks, marked as linked.
 Set-JsonProperty $owner.workers '2' ('{"mapping":{"test":{"follows":"1"}}}' | ConvertFrom-Json)
 $pair = New-Snapshot @{ now = 10; slug = 'o/r'; runs = @(); settings = $owner

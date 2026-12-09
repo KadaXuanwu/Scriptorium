@@ -592,6 +592,8 @@ details .text { margin-bottom: 12px; font-size: 14px; color: var(--muted); }
 .config-name.switch .take { flex: 1; min-width: 0; }
 /* The advisor's switch stands under the model, so the first column holds only the complexities' own switches. */
 .config-row > .take { grid-column: 2; }
+/* The subagents' switch stands under the compact size, in the advisor's line where the row has one. */
+.config-row > .take.subagents { grid-column: 4; }
 .config-name small { display: block; font-size: 11px; color: var(--muted); }
 /* A complexity's (i) button and its description (app.js, complexityRow): the text opens under the button where the
    browser can anchor it, else in the middle of the screen. */
@@ -609,7 +611,8 @@ details .text { margin-bottom: 12px; font-size: 14px; color: var(--muted); }
 @supports (position-area: bottom) {
   .pick-list { inset: auto; margin: 4px 0; position-area: bottom span-left; position-try-fallbacks: flip-block, flip-inline; }
 }
-/* A phone: a complexity's name and compact size, then its model and effort, then its advisor. */
+/* A phone: a complexity's name and compact size, then its model and effort, then its advisor, then its subagents'
+   switch. */
 @media (max-width: 760px) {
   .config-head, .config-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   /* The head names only the compact size, at the right end above its field: the lists say their model and effort. */
@@ -617,7 +620,7 @@ details .text { margin-bottom: 12px; font-size: 14px; color: var(--muted); }
   .config-head > :last-child { text-align: right; }
   .config-row > small { grid-column: 1 / -1; }
   .config-row > .config-name:first-child { order: -2; }
-  .config-row > .take { grid-column: auto; }
+  .config-row > .take, .config-row > .take.subagents { grid-column: auto; }
   .config-row .compact { order: -1; justify-self: end; }
 }
 .compact { display: flex; align-items: center; gap: 8px; color: var(--muted); white-space: nowrap; }
