@@ -5,7 +5,7 @@ $baseDir = Split-Path $PSScriptRoot
 . (Join-Path $baseDir 'budget.ps1')
 # worker.ps1 loops when run, so only its functions under test are loaded; what they call is a stand-in below.
 $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $baseDir 'worker.ps1'), [ref]$null, [ref]$null)
-foreach ($name in 'Get-Account', 'Get-ConfigDir', 'Get-FreshUsage', 'Update-Usage') {
+foreach ($name in 'Get-Account', 'Get-ConfigDir', 'Get-FreshUsage', 'Update-Usage', 'Test-RunHung') {
     . ([scriptblock]::Create($ast.Find({ $args[0].Name -eq $name }, $true).Extent.Text))
 }
 
@@ -26,6 +26,7 @@ $WindowTitles = @{ w = 'W' }
 $running = @{ ticket = 1 }
 $forceFile = Join-Path ([IO.Path]::GetTempPath()) "usage-test-$PID.force"
 $warnFile = Join-Path ([IO.Path]::GetTempPath()) "usage-test-$PID.warn"
+$runLog = Join-Path ([IO.Path]::GetTempPath()) "usage-test-$PID.jsonl"
 function Test-ProviderHook([string] $hook) { return [bool]$hooks[$hook] }
 function Get-Now { return $script:now }
 function Read-AllUsage { return $script:stored }
@@ -36,6 +37,9 @@ function Format-Share($share) { return "$share" }
 function Format-Time($time) { return "$time" }
 function Read-Log { return '' }
 function Get-Usage { $script:logReads++ }
+$ended = $false
+$endReads = 0
+function Invoke-Provider([string] $hook) { $script:endReads++; return @{ Ended = $script:ended } }
 function Invoke-Probe {
     $script:probes++
     if ($null -eq $script:probed) {
@@ -82,7 +86,24 @@ try {
     $now += $RunProbeSeconds
     Update-Usage 'log' 'default'
     Assert-Equal "$probes $logReads" '3 1' 'a log with usage needs no probe'
+
+    # A run whose process outlives its result (Test-RunHung): only a log that ended and stayed quiet 10 minutes.
+    Set-Content $runLog 'step' -Encoding utf8
+    $watch = @{ Size = -1; Since = 0 }
+    Assert-Equal (Test-RunHung $runLog $watch) $false 'a log first seen'
+    $now += 599
+    Assert-Equal "$(Test-RunHung $runLog $watch) $endReads" 'False 0' 'a log quiet for less than 10 minutes is not read'
+    $now += 1
+    Assert-Equal "$(Test-RunHung $runLog $watch) $endReads" 'False 1' 'a quiet log with no result: the run works on'
+    $now += 300
+    Assert-Equal "$(Test-RunHung $runLog $watch) $endReads" 'False 1' 'read again only after another quiet stretch'
+    Add-Content $runLog 'result' -Encoding utf8
+    $ended = $true
+    $now += 600
+    Assert-Equal (Test-RunHung $runLog $watch) $false 'a log that grew starts a new quiet stretch'
+    $now += 600
+    Assert-Equal (Test-RunHung $runLog $watch) $true 'a log that ended and stayed quiet: the process hung'
 } finally {
-    Remove-Item $warnFile, $forceFile -ErrorAction SilentlyContinue
+    Remove-Item $warnFile, $forceFile, $runLog -ErrorAction SilentlyContinue
 }
 'ok'

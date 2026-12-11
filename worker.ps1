@@ -462,6 +462,29 @@ function Read-Log([string] $log) {
     }
 }
 
+# Whether a run's process outlived its run: its log ended in a result (ReadRun, Ended) and has not grown for $quiet
+# seconds. The coding tool can hang on its way out, and the worker would wait on it for ever. $watch keeps the log's
+# size and since when it has not grown (@{ Size = -1; Since = 0 } to start); the log is read whole once a quiet stretch.
+function Test-RunHung([string] $log, $watch, [int] $quiet = 600) {
+    $size = 0
+    if (Test-Path $log) {
+        # Opened, not listed: a file's listed size lags while a process writes it.
+        $stream = [System.IO.File]::Open($log, 'Open', 'Read', 'ReadWrite')
+        $size = $stream.Length
+        $stream.Dispose()
+    }
+    if ($size -ne $watch.Size) {
+        $watch.Size = $size
+        $watch.Since = Get-Now
+        return $false
+    }
+    if ((Get-Now) - $watch.Since -lt $quiet) {
+        return $false
+    }
+    $watch.Since = Get-Now
+    return [bool](Invoke-Provider 'ReadRun' @{ Text = (Read-Log $log) }).Ended
+}
+
 # The plan's usage from a run's log, its last (or first) reading. $null for a log without one, and with a provider that
 # reads none: its workers then run until the plan refuses.
 function Get-Usage([string] $text, [switch] $First) {
@@ -1428,6 +1451,7 @@ function Invoke-Worker($job, [string] $log, $paused) {
         } catch {
         }
         Write-State 'running' $script:running
+        $hung = @{ Size = -1; Since = 0 }
         while (-not $process.HasExited) {
             # Returns at once when the run ends, so its end is not seen up to 30 seconds late.
             [void]$process.WaitForExit(30000)
@@ -1436,6 +1460,11 @@ function Invoke-Worker($job, [string] $log, $paused) {
                 # First, so a failure below never makes a live script look down in the queue app.
                 Write-State 'running' $script:running
                 Update-Usage $log $account
+                if (Test-RunHung $log $hung) {
+                    # The loop then ends, and the log is read as for any run.
+                    Write-Log "#$($job.Ticket): the run ended in a result but its process stayed for 10 minutes: ended it"
+                    Stop-ProcessTree $process.Id
+                }
                 # Also for the owner's Now: this worker has another ticket to do at once.
                 $stop = (Get-Control) -eq 'stop' -or -not (Test-Enabled $Id) -or (Test-NowElsewhere $job)
                 if ($stop -and -not (Test-Path $stopFile)) {
