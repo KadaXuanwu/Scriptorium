@@ -99,11 +99,14 @@ function Get-PickUp($pickUp, [string] $window) {
 # Accounts). Placeholders.
 $DefaultKeep = @{ frontdesk = 0.10; personal = 0.15 }
 
-# The share of the whole window that a human use's usage guard holds: the settings' value (0 keeps nothing), else the
-# default.
+# The share of the whole window that a human use's usage guard holds on one account: the account's own value ($own, its
+# `keep` in the register), else the PC-wide one of older settings, else the default. 0 keeps nothing.
 # shortcut: a share of the account the use is on, not scaled by its plan; scale it when a human use moves to an
 # account on another plan.
-function Get-Keep([string] $use, $settings) {
+function Get-Keep([string] $use, $settings, $own) {
+    if ($own -and $null -ne $own.$use) {
+        return [double]$own.$use
+    }
     if ($settings -and $settings.keep -and $null -ne $settings.keep.$use) {
         return [double]$settings.keep.$use
     }

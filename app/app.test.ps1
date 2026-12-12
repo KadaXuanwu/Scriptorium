@@ -327,7 +327,7 @@ foreach ($case in @(@('t@x', 0.5), @('old@x', $null))) {
 }
 # The stop line: the default and the account's own; under the week's, what each human use's share keeps for the time
 # left (here half a week); at the ceiling, the account is at its limit.
-$stops = '{"keep":{"personal":0.3},"accounts":{"temp":{"provider":"test","configDir":"C:/t","uses":["worker:1","frontdesk","personal"],"stopAt":{"short":0.5,"long":0.9},"pickUp":{"short":{"L":0.4}}}}}' | ConvertFrom-Json
+$stops = '{"accounts":{"temp":{"provider":"test","keep":{"personal":0.3},"configDir":"C:/t","uses":["worker:1","frontdesk","personal"],"stopAt":{"short":0.5,"long":0.9},"pickUp":{"short":{"L":0.4}}}}}' | ConvertFrom-Json
 $usage = [pscustomobject]@{ 'C:/t' = [pscustomobject]@{ email = 't@x'; short = [pscustomobject]@{ used = 0.5; resetsAt = $future }
     long = [pscustomobject]@{ used = 0.2; resetsAt = $future - 1000 + 302400 } } }
 $temp = (New-Snapshot @{ now = 10; slug = 'o/r'; runs = @(); settings = $stops; usage = $usage; workers = @()

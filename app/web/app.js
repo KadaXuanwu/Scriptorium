@@ -2004,12 +2004,12 @@ document.addEventListener('change', async (e) => {
   } else if (data.guard) {
     e.target.blur();
     const value = e.target.value / 100;
-    await act(home, { action: 'keep', use: data.guard, value }, {
+    await act(home, { action: 'keep', account: data.account, use: data.guard, value }, {
       keys: [`account:${data.account}`],
       apply: (s) => {
-        // The use keeps its share on whatever account it is on.
+        // The share is this account's alone.
         const keep = (s.windows || []).find((win) => win.keep)?.name;
-        for (const a of s.accounts) {
+        for (const a of s.accounts.filter((x) => x.name === data.account)) {
           const w = a[keep];
           if (!w) continue;
           const guard = (w.guards || []).find((g) => g.use === data.guard);

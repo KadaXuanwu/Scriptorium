@@ -1441,7 +1441,7 @@ function New-Snapshot($data) {
                     $w.left = [math]::Round($left / $WindowSeconds[$window], 4)
                     $w.guards = @()
                     foreach ($use in $uses | Where-Object { $_ -and $_ -notlike 'worker:*' }) {
-                        $share = Get-Keep $use $data.settings
+                        $share = Get-Keep $use $data.settings $property.Value.keep
                         $kept = Get-Reserve $share $left
                         $reserve += $kept
                         $w.guards += @{ use = $use; share = $share; kept = [math]::Round($kept, 4) }

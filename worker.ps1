@@ -289,7 +289,7 @@ function Get-Accounts {
             $accounts += @{
                 Name = $property.Name; ConfigDir = $property.Value.configDir; Account = Get-Account $property.Value.configDir
                 Uses = $uses; Human = @($uses | Where-Object { $_ -notlike 'worker:*' } | Sort-Object)
-                StopAt = $property.Value.stopAt; PickUp = $property.Value.pickUp
+                StopAt = $property.Value.stopAt; Keep = $property.Value.keep; PickUp = $property.Value.pickUp
             }
         }
     }
@@ -821,7 +821,7 @@ function Get-Budget([string] $account, $usage) {
         # Only one window keeps a reserve: the others fill to their margin on any account.
         if ($entry -and $window -eq $KeepWindow) {
             foreach ($use in $entry.Human) {
-                $reserve += Get-Reserve (Get-Keep $use $settings) $left
+                $reserve += Get-Reserve (Get-Keep $use $settings $entry.Keep) $left
             }
         }
         # The account's own stop line (queue app, Accounts), else the default.

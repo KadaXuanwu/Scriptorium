@@ -24,6 +24,10 @@ Assert-Near (Get-Keep 'frontdesk' $set) 0.2 'kept share from the settings'
 Assert-Near (Get-Keep 'personal' $set) 0.0 'a kept share of nothing'
 Assert-Near (Get-Keep 'personal' $null) $DefaultKeep.personal 'the default kept share'
 Assert-Near (Get-Keep 'guest' $null) 0.0 'a use with no kept share'
+# Each account keeps its own share; the PC-wide one counts only where the account has none.
+$own = '{"personal":0.3}' | ConvertFrom-Json
+Assert-Near (Get-Keep 'personal' $set $own) 0.3 'the account''s own kept share'
+Assert-Near (Get-Keep 'frontdesk' $set $own) 0.2 'the PC-wide share where the account has none'
 # A guard keeps its share for the time left: 4/7 of it three days after a reset, all of it in a week not started,
 # nothing after the reset.
 Assert-Near (Get-Reserve 0.14 (4 * $day)) 0.08 'reserve three days after the reset'

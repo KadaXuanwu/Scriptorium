@@ -107,7 +107,7 @@ stop lines on the page (Settings, `stopAt`). The reserve is only in the one wind
 (`keep`, as a rule the longest), and only on an account that the register (Settings, `accounts`) gives a human use,
 `frontdesk` or `personal`. Each human use has a **usage guard**:
 
-- The owner sets its share of that whole window on the account (Settings, `keep`).
+- The owner sets its share of that whole window on each account apart (Settings, `accounts.<name>.keep`).
 - Its reserve is that share times the share of the window left: three days after the reset of a week it keeps 4/7 of
   the share. The part for the time gone is free for the workers.
 - The reserve is an offset below the stop line: a lower stop line moves the ceiling down with it. The ceiling is never
@@ -337,9 +337,10 @@ between runs.
 - `accounts.<name>.pickUp`: the account's pick-up limits, for example `{ "<short window>": { "L": 0.6 } }`. Left out:
   the provider's, else the base's (The budget). In a window of some models, under the name the provider gave its one
   limit: the start line, from which no new run starts on those models (A model's limit). The page's meters set it.
-- `keep` (the PC's): the share of the whole window that each human use's usage guard holds on its account, for example
-  `{ "frontdesk": 0.1, "personal": 0.15 }` (the defaults). The guard keeps the part of it for the time left; 0 keeps
-  nothing. The page's guard sliders set it.
+- `accounts.<name>.keep`: the share of the whole window that each human use's usage guard holds on that account, for
+  example `{ "frontdesk": 0.1, "personal": 0.15 }` (the defaults). Each account keeps its own. The guard keeps the part
+  of it for the time left; 0 keeps nothing. The page's guard sliders set it. A PC-wide `keep` of older settings counts
+  for an account that has none of its own.
 - `away` (the PC's): `true` while the owner is away: nothing that waits on the owner stops the work (No blocking). Left out:
   not away. The No blocking switch on the page's Workers tab sets it.
 - `workers.<id>.mapping.<provider>` (the PC's): the worker's mapping for the coding tool of that provider plugin
