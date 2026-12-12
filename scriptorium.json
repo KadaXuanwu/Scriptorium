@@ -3,6 +3,7 @@
     "port": 8771,
     "plugins": {
         "claude": {},
-        "antigravity": { "source": "https://github.com/KadaXuanwu/Scriptorium-Antigravity" }
+        "antigravity": { "source": "https://github.com/KadaXuanwu/Scriptorium-Antigravity" },
+        "codex": {}
     }
 }
