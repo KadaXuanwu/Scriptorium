@@ -7,8 +7,10 @@ them. One web page shows what runs, what waits, what it costs and what only you 
 It runs on Windows, macOS and Linux and works on any git repo on GitHub. The base knows no coding tool and no
 environment: plugins add them.
 
-- **A provider** runs the coding tool. [Scriptorium for Claude Code](https://github.com/KadaXuanwu/Scriptorium-ClaudeCode)
-  runs Claude Code on a Claude plan.
+- **A provider** runs the coding tool:
+  - [Scriptorium for Claude Code](https://github.com/KadaXuanwu/Scriptorium-ClaudeCode) runs the workers on Claude Code with a Claude plan.
+  - [Scriptorium for Antigravity](https://github.com/KadaXuanwu/Scriptorium-Antigravity) runs the workers on Google's Antigravity CLI with a Google AI plan.
+  - [Scriptorium for Codex](https://github.com/KadaXuanwu/Scriptorium-Codex) runs the workers on OpenAI's Codex CLI with a ChatGPT plan.
 - **An environment plugin** prepares what a run builds in, for example
   [Scriptorium for Unity](https://github.com/KadaXuanwu/Scriptorium-Unity): one Unity editor for each worker (Windows
   only).
