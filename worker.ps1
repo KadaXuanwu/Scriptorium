@@ -463,8 +463,10 @@ function Read-Log([string] $log) {
 }
 
 # Whether a run's process outlived its run: its log ended in a result (ReadRun, Ended) and has not grown for $quiet
-# seconds. The coding tool can hang on its way out, and the worker would wait on it for ever. $watch keeps the log's
-# size and since when it has not grown (@{ Size = -1; Since = 0 } to start); the log is read whole once a quiet stretch.
+# seconds. The coding tool can hang on its way out, and the worker would wait on it for ever. A run that ended its
+# turn to wait (for its background work, for a wakeup) is hung only once its log has not grown for the provider's
+# WaitSeconds. $watch keeps the log's size, when it last grew and since when it has not been read
+# (@{ Size = -1; Since = 0 } to start); the log is read whole once a quiet stretch.
 function Test-RunHung([string] $log, $watch, [int] $quiet = 600) {
     $size = 0
     if (Test-Path $log) {
@@ -475,14 +477,15 @@ function Test-RunHung([string] $log, $watch, [int] $quiet = 600) {
     }
     if ($size -ne $watch.Size) {
         $watch.Size = $size
-        $watch.Since = Get-Now
+        $watch.Since = $watch.Grew = Get-Now
         return $false
     }
     if ((Get-Now) - $watch.Since -lt $quiet) {
         return $false
     }
     $watch.Since = Get-Now
-    return [bool](Invoke-Provider 'ReadRun' @{ Text = (Read-Log $log) }).Ended
+    $read = Invoke-Provider 'ReadRun' @{ Text = (Read-Log $log) }
+    return [bool]$read.Ended -and (Get-Now) - $watch.Grew -ge [int]$read.WaitSeconds
 }
 
 # The plan's usage from a run's log, its last (or first) reading. $null for a log without one, and with a provider that
@@ -1462,7 +1465,7 @@ function Invoke-Worker($job, [string] $log, $paused) {
                 Update-Usage $log $account
                 if (Test-RunHung $log $hung) {
                     # The loop then ends, and the log is read as for any run.
-                    Write-Log "#$($job.Ticket): the run ended in a result but its process stayed for 10 minutes: ended it"
+                    Write-Log "#$($job.Ticket): the run ended in a result but its process stayed with a quiet log: ended it"
                     Stop-ProcessTree $process.Id
                 }
                 # Also for the owner's Now: this worker has another ticket to do at once.

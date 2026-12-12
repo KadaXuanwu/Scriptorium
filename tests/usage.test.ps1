@@ -38,8 +38,9 @@ function Format-Time($time) { return "$time" }
 function Read-Log { return '' }
 function Get-Usage { $script:logReads++ }
 $ended = $false
+$waitSeconds = 0
 $endReads = 0
-function Invoke-Provider([string] $hook) { $script:endReads++; return @{ Ended = $script:ended } }
+function Invoke-Provider([string] $hook) { $script:endReads++; return @{ Ended = $script:ended; WaitSeconds = $script:waitSeconds } }
 function Invoke-Probe {
     $script:probes++
     if ($null -eq $script:probed) {
@@ -103,6 +104,14 @@ try {
     Assert-Equal (Test-RunHung $runLog $watch) $false 'a log that grew starts a new quiet stretch'
     $now += 600
     Assert-Equal (Test-RunHung $runLog $watch) $true 'a log that ended and stayed quiet: the process hung'
+    # A run that waits for its background work is quiet too: hung only after the provider's WaitSeconds.
+    Add-Content $runLog 'result' -Encoding utf8
+    $waitSeconds = 4200
+    Assert-Equal (Test-RunHung $runLog $watch) $false 'the log grew again'
+    $now += 3600
+    Assert-Equal (Test-RunHung $runLog $watch) $false 'a run that waits is not hung after 60 quiet minutes'
+    $now += 600
+    Assert-Equal (Test-RunHung $runLog $watch) $true 'hung once the wait ran out'
 } finally {
     Remove-Item $warnFile, $forceFile, $runLog -ErrorAction SilentlyContinue
 }

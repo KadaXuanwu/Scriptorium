@@ -79,7 +79,9 @@ A line `Blocked by #3, #5` in a ticket's body holds it until those close, unless
 pause (for the usage limit, or for an account that is out). The worker script parks anything else as `needs-owner`,
 with the log's path, so a failing ticket never loops. A run whose log ended in a result but whose process stays for 10
 minutes with nothing new in its log (the coding tool hung on its way out) is ended by the worker script, which then
-reads its log as for any run (`Test-RunHung` in [worker.ps1](../worker.ps1)).
+reads its log as for any run (`Test-RunHung` in [worker.ps1](../worker.ps1)). A run that ended its turn to wait for
+its background work or for a wakeup is quiet in the same way: the provider names how long it may stay so
+(`WaitSeconds`), and the worker script ends it only after that.
 
 ## Dispatching
 
