@@ -261,6 +261,7 @@ A hook that throws on a log never loses a run's end: the run then counts as one 
 | ----- | ---- |
 | `Session` | the session, to resume it; `''` when the log names none |
 | `Ended` | the log has a result. Not: the process died |
+| `WaitSeconds` | how long the process may stay after that result with nothing new in its log, in seconds: the run ended its turn to wait for its background work or for a wakeup, and goes on by itself. Left out or 0: the run waits for nothing, and a process that stays 10 minutes is ended as hung |
 | `Error` | the result is an error |
 | `Kind` | why an error is not the ticket's failure: `model` (the plan lacks the model), `subscription`, `login`, `limit` (the plan's usage limit: the run is held until the reset that its last usage reading names, else until `ResetsAt`; with neither, until the account's windows at their ceiling reset, as the probe reads them, else for 30 minutes. For a run on a model of a second group, the base reads it as that group's limit, so the provider need not tell the groups apart), `window` (the limit of a window of some models, named in `Window`), `start` (the run did no work, for a cause the provider cannot name), or `''` for the run's own failure |
 | `Window` | with `Kind` `window`: the name of the window that refused, as `models.json` names it. A name that `models.json` does not give to a window of some models counts as the plan's limit |
