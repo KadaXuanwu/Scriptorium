@@ -184,8 +184,9 @@ A provider is the plugin that teaches the base one coding tool: how to start a r
 signed in, and which usage windows its plans have. The base itself runs no tool and reads no log. A plugin whose
 manifest says `"provider": true` is one.
 
-To start one, copy a test provider of the base: [tests/bare/plugin.ps1](../tests/bare/plugin.ps1) has the two hooks a
-provider must have, and [tests/provider/plugin.ps1](../tests/provider/plugin.ps1) has every hook.
+The test providers of the base show the shape of the hooks: [tests/bare/plugin.ps1](../tests/bare/plugin.ps1) has the
+two hooks a provider must have, and [tests/provider/plugin.ps1](../tests/provider/plugin.ps1) has every hook. To write
+one for a real tool, follow Write a provider (below).
 
 - **A worker runs on the provider of its account** ([QUEUE.md](QUEUE.md), Settings, `accounts.<name>.provider`), in
   any project. Its runs get that provider's hooks and playbook, and no other provider's.
@@ -199,6 +200,70 @@ provider must have, and [tests/provider/plugin.ps1](../tests/provider/plugin.ps1
 
 A provider is a plugin like any other: it may also have `Setup`, `Start` and the other hooks above, and a
 `PLAYBOOK.md` with what holds for its tool (its shell, the rules file it loads, how it compacts).
+
+### Write a provider
+
+1. Start from the provider whose tool is most like yours, and keep its files, its tests and its README's
+   parts:
+   - [Scriptorium-ClaudeCode](https://github.com/KadaXuanwu/Scriptorium-ClaudeCode): every hook, a usage reading
+     in the run's log, a login folder for each account.
+   - [Scriptorium-Antigravity](https://github.com/KadaXuanwu/Scriptorium-Antigravity): a tool with a sandbox and
+     one login for the PC, a usage command that asks the model nothing.
+   - [Scriptorium-Codex](https://github.com/KadaXuanwu/Scriptorium-Codex): a tool with a sandbox, a login folder for
+     each account, and a usage probe that is a script of the plugin.
+2. Run the tool by hand, with nobody there and its output as JSON lines, and keep a real log of each case: a run that
+   edits a file and runs a command, a resume of its session, a model that the plan lacks, a folder with no login, and
+   the plan's usage. Cut the lines to the fields the plugin reads: they become `plugin.test.ps1`.
+3. Find the cheapest usage reading for `GetProbe`: a command that asks the model nothing (a usage command, the tool's
+   own local server), else the smallest request. A probe that needs more than one command line is a script beside
+   `plugin.ps1`: `GetProbe` gives the shell that runs the base (`(Get-Process -Id $PID).Path`) and the script's path
+   (`Join-Path $PSScriptRoot 'probe.ps1'`).
+4. Check what a run can do with nobody there, inside the tool's own sandbox, as `GetCommand` starts it: `git add`
+   and `git commit` (a sandbox may keep `.git` read-only), `git ls-remote` on a private repo and `gh auth status` (a
+   sandbox may reach no stored credential), and a file written into the queue folder, which for a job in another
+   repo is in `Run.AddDirs`. Allow what fails in `GetCommand`, or tell the run in the provider's `PLAYBOOK.md` how to
+   run it outside the sandbox. A request that needs an approval has nobody to give it: find what the tool does then.
+5. Drive the hooks against the real tool before a worker does (Try it by hand, below), then put one small ticket
+   through a worker on the provider.
+6. Write the README: what the plugin needs on the PC, how to use it, what each hook does, what the tool does not give
+   the base, and what is proven and what is not, each with its date and the tool's version.
+
+### How the base starts a command
+
+- **A run** (`GetCommand`): `Start-Process` with `FilePath`, the `Arguments` joined by spaces as they are, the job's
+  checkout as its folder and the `Env` variables. No shell reads the line. Its output goes to the run's log, which
+  `ReadRun` and `ReadStep` read; its errors go to a file beside the log, which no hook reads. Its input is the
+  worker's own: nothing is written to it.
+- **A probe and a compaction** (`GetProbe`, `GetCompact`): the same, in the folder the table names, with an empty
+  input. The hook that reads it (`ReadProbe`, `ReadCompact`) gets its output alone.
+- **A sign-in** (`SignIn`): its `Command` runs in a shell (`cmd /c` on Windows, `/bin/sh -c` elsewhere), with the
+  output and the errors in one file that `ReadSignIn` reads, and an input the page writes the owner's code to.
+
+So `FilePath` is a program, not a script: on Windows a tool installed with npm is on the PATH as `<tool>.ps1` and
+`<tool>.cmd` too, and `Get-Command` gives the `.ps1` first. `Start-Process` opens a `.ps1` as a document, and a `.cmd`
+runs through cmd, which reads `&`, `|` and `^` in the prompt. Give the `.exe` (`Get-Command <tool> -CommandType
+Application`, the one whose extension is `.exe`). An argument that holds a space is quoted by the provider; one that
+needs a double quote inside is better written without it (a TOML literal string in single quotes, a file).
+
+### Try it by hand
+
+The hooks against the real tool, outside a worker, in a scratch git repo (`$ctx.Run` has the fields of `Run`,
+below):
+
+```powershell
+$module = New-Module -ArgumentList 'D:/Work/my-provider/plugin.ps1' -ScriptBlock { param($file) $Hooks = . $file; Export-ModuleMember -Variable Hooks }
+$hooks = & $module { $Hooks }
+$log = { param($text) Write-Host $text }
+$ctx = @{ Api = 1; QueueDir = 'D:/Work/scratch/.queue'; Settings = @{}; Log = $log; Report = $log; Login = '' }
+& $hooks.GetLogin $ctx
+$run = @{ Prompt = 'Write notes.txt and commit it.'; Session = ''; Model = '<a model>'; Effort = ''; Login = ''
+    Commands = @('git', 'gh'); McpServers = @{}; Dir = 'D:/Work/scratch'; AddDirs = @() }
+$command = & $hooks.GetCommand ($ctx + @{ Run = $run })
+Start-Process $command.FilePath -ArgumentList $command.Arguments -WorkingDirectory $run.Dir -NoNewWindow -Wait -RedirectStandardOutput run.jsonl -RedirectStandardError run.err
+& $hooks.ReadRun ($ctx + @{ Text = [IO.File]::ReadAllText("$PWD/run.jsonl") })
+```
+
+Set the command's `Env` first when it has any. Run it again with `Session` from `ReadRun` for a resume.
 
 ### Its hooks
 
@@ -253,7 +318,7 @@ A hook that throws on a log never loses a run's end: the run then counts as one 
 | `Tools` | the older form: tool rules in the provider's own syntax, from `allowedTools` in `scriptorium.json` and from the plugins' `AllowedTools`. A provider leaves out a rule it cannot read, and takes its own rules from its settings as well (Its own settings, below) |
 | `McpServers` | the plugins' MCP servers by name. The provider gives the run these and no other, and allows each one's tools |
 | `Dir` | the folder the run works in |
-| `AddDirs` | more folders the run reads: the worker's copy, for a job in another repo |
+| `AddDirs` | more folders the run reads: the worker's copy, for a job in another repo. The run writes its progress into the queue folder there, so a sandbox lets it write in them |
 
 **The run's end,** from `ReadRun`:
 
@@ -267,7 +332,7 @@ A hook that throws on a log never loses a run's end: the run then counts as one 
 | `Window` | with `Kind` `window`: the name of the window that refused, as `models.json` names it. A name that `models.json` does not give to a window of some models counts as the plan's limit |
 | `ResetsAt` | with `Kind` `limit`: when that limit resets, a Unix time, where the refusal's words name it ("resets in 3h20m"). Left out or 0: the refusal names none. The hold then needs no probe (Traps) |
 | `Capped` | the run reached its cap |
-| `Worked` | the run did work. A run refused at its first request did none and starts fresh |
+| `Worked` | the run did work. A run refused at its first request did none: the base keeps the session it resumed, else the job starts fresh |
 | `Text` | the result's words, for the page and for a comment |
 | `Cost` | the session's cost so far in US dollars, as the tool counts it. A provider whose tool counts no cost leaves `Cost` out, and the page then shows no price. For a resumed session, the part from before the pause too. The base takes that part off for the run's own cost |
 | `Numbers` | the run's numbers for the history ([QUEUE.md](QUEUE.md), History), any of: `requests`, `toolCalls`, `commands`, `first`, `ctxMean`, `ctxMax`, `read`, `write`, `compactions`, `advisorCalls`, `advisorCost`. `advisorCost` is a total of the session so far, as `Cost` is, and the base takes off its part from before a pause in the same way |
