@@ -248,6 +248,9 @@ Assert-Equal "$($view.activity): $($view.report)" 'opening: Opening its editor' 
 $setup[0].state = [pscustomobject]@{ state = 'error'; at = 10; error = 'plugin x, Start: no editor' }
 $view = (New-Snapshot @{ now = 20; slug = 'o/r'; runs = @(); workers = $setup }).workers[0]
 Assert-Equal "$($view.activity): $($view.error)" 'error: plugin x, Start: no editor' 'a hook that threw'
+# Clear errors can dismiss an old message under Script silent by its original timestamp, leaving the outage visible.
+$view = (New-Snapshot @{ now = 10000; slug = 'o/r'; runs = @(); workers = $setup }).workers[0]
+Assert-Equal "$($view.activity) $($view.at): $($view.error)" 'down 10: plugin x, Start: no editor' 'the stale error keeps its timestamp'
 $busy = @{ id = '1'; status = 'active'; activity = 'running' }
 $old = @{ github = $false; workers = @($busy, @{ id = '4'; status = 'active'; activity = 'setup' }) }
 $new = @{ github = $false; workers = @($busy, @{ id = '4'; status = 'disabled'; activity = 'setup-failed' }) }

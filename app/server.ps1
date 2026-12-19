@@ -272,6 +272,7 @@ function Get-LoginView {
             $view.state = 'done'
         } else {
             $view.state = 'failed'
+            $view.at = $login.at
             $view.message = if ($read -and $read.Message) { [string]$read.Message } else { 'The sign-in ended.' }
         }
         if ((Get-Now) - $login.ended -gt 120) {

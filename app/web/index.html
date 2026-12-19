@@ -93,7 +93,13 @@
     <!-- The settings that are the same for all workers of a project (app.js, settingsBlock), then the info text. -->
     <section class="view" id="details" hidden>
       <header><h1>Details</h1><div id="details-projects" class="projects"></div></header>
-      <div class="pane"><div id="settings-body"></div><div id="info-body" class="info"></div></div>
+      <div class="pane">
+        <section class="settings">
+          <button id="clear-errors" aria-describedby="clear-hint" disabled>Clear errors</button>
+          <div class="hint" id="clear-hint">Dismiss old messages for the selected projects and shared accounts in this browser. Ongoing errors stay visible.</div>
+        </section>
+        <div id="settings-body"></div><div id="info-body" class="info"></div>
+      </div>
     </section>
   </main>
 </div>

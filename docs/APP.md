@@ -369,7 +369,13 @@ Recent merges in every repo; recent runs with model, duration and cost.
 
 ### Details
 
-Each project's settings, then the info text. An older address `#info` opens this tab. No push opens it.
+Clear errors, each project's settings, then the info text. An older address `#info` opens this tab. No push opens it.
+
+**Clear errors** dismisses old messages in this browser for the selected projects' workers and the PC's shared
+accounts. It clears a failed setup's explanation, an old error under Script silent, a finished sign-in failure and a
+refusal past its retry time when no worker is waiting for it. Setup failed, Script silent and the account's blocked
+status stay visible. A dismissed refusal no longer marks the account or the Accounts count red. Clearing messages
+changes no work or retry. A new failure shows again, even with the same words.
 
 **The colour:** one head for each project, in the order of the projects: the project's mark and its colour (`color`).
 The colour field picks one, and saves at once in the project's `.queue/settings.json` ([QUEUE.md](QUEUE.md),

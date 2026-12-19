@@ -218,7 +218,7 @@ const toolBadge = (tool) => (tool?.title ? `<span class="badge tool${tool.color 
 // The accounts as the options of a select, each by its name alone, so the closed select shows the name. While the PC
 // has more than one coding tool, the list is in groups, one for each tool. `tool` gives an account's tool by name.
 function accountOptions(accounts, tool, selected) {
-  const option = (a) => `<option value="${esc(a.name)}"${a.name === selected ? ' selected' : ''}>${esc(a.name)}${outMark[a.status] || ''}</option>`;
+  const option = (a) => `<option value="${esc(a.name)}"${a.name === selected ? ' selected' : ''}>${esc(a.name)}</option>`;
   if (toolsOfPc().length < 2) return accounts.map(option).join('');
   return [...new Set(accounts.map(tool))].map((name) => `<optgroup label="${esc(name)}">${accounts.filter((a) => tool(a) === name).map(option).join('')}</optgroup>`).join('');
 }
@@ -238,16 +238,13 @@ const howNames = { finish: 'after the ticket', checkpoint: 'at the next checkpoi
 // Why an account is out, on its card and on the cards of its workers.
 const outNames = { login: 'Account signed out', subscription: 'Subscription refused', start: 'Runs do not start' };
 
-// An account that takes no runs says so in an account list, before the owner gives it a worker.
-const outMark = { signedout: ' (signed out)', refused: ' (takes no runs)' };
-
 // Adding and removing: a tile at the end of the Workers and the Accounts list adds one, the
 // cross at the top right of a card removes it. Each asks first, in the same dialog (ask).
 const addTile = (kind, label) => `<button class="add-tile" data-add="${kind}">${icon('plus')}<span>${label}</span></button>`;
 const cross = (kind, key, name) => `<button class="x" data-remove="${kind}" data-name="${esc(key)}" title="Remove ${esc(name)}" aria-label="Remove ${esc(name)}">${icon('x')}</button>`;
 
 // What the worker does now: a tone, an icon and a few words.
-function activity(worker) {
+function activity(worker, hideRefusal) {
   if (worker.activity === 'down') return ['bad', 'alert', `Script silent for ${duration(state.now - worker.at)}`];
   // A worker the owner added: the server makes its clone, then its plugins make its environment ready, in their own
   // words (a first import can take long).
@@ -258,7 +255,7 @@ function activity(worker) {
   if (worker.activity === 'error') return ['bad', 'alert', 'Its environment failed'];
   // Its account is out (docs/QUEUE.md, An account that is out): the cause, and when the workers test the account next.
   // `own`: its runs do not start although its account answers, so the cause is on this card (Now), not on Accounts.
-  if (worker.activity === 'signedout') {
+  if (worker.activity === 'signedout' && !hideRefusal) {
     const out = worker.out || {};
     const retry = out.retryAt ? ` · next test ${clock(out.retryAt * 1000)}` : '';
     const words = outNames[out.kind] || outNames.login;
@@ -306,13 +303,19 @@ const renameable = (kind, id, name, shown) => `<span class="name" tabindex="0" d
 const opened = new Set();
 function workerCard(worker) {
   const id = esc(worker.id);
-  const open = opened.has(`${scope}|${worker.id}`);
-  const [tone, glyph, words] = activity(worker);
+  const key = `${scope}|${worker.id}`;
+  const open = opened.has(key);
+  const hideRefusal = worker.out && !waiting(worker) && idleRefusal(worker.out, worker.account, state.now)
+    && dismissed(`refusal:${key}`, worker.out.retryAt);
+  const hideError = worker.error && ['setup-failed', 'down'].includes(worker.activity)
+    && dismissed(`error:${key}`, worker.at);
+  const [tone, glyph, words] = activity(worker, hideRefusal);
+  const message = hideError || hideRefusal ? 'No run' : worker.out?.text || worker.error || 'Free';
   const repo = worker.repo && worker.repo !== state.slug ? [worker.repo.split('/')[1]] : [];
   const now = worker.ticket
     ? `<a class="title" href="${esc(worker.url)}" target="_blank">${esc(worker.title || `Ticket ${worker.ticket}`)}</a>
        <div class="meta">${badges([...repo, ...(worker.areas || []), worker.size, runModel(worker), worker.heldOn && `held on ${worker.heldOn}`])}</div>${progressBar(worker)}`
-    : `<span class="free">${esc(worker.out?.text || worker.error || 'Free')}</span>`;
+    : `<span class="free">${esc(message)}</span>`;
 
   // Force (the arrow) gives the worker its next ticket past what holds it back: at once on a free worker; in a run, a
   // ticket after that run or in its place, as the owner answers (the click). A PR's job only goes into a free slot.
@@ -664,14 +667,15 @@ function accountMeters(a) {
 const maskEmail = (email) => (email ? email.replace(/^([^@]{0,3})[^@]*/, '$1\u2022\u2022\u2022') : '');
 
 function accountCard(a) {
-  const [tone, glyph, label] = accountStates[a.status] || accountStates.ready;
-  const words = a.status === 'refused' && outNames[a.out?.kind] ? outNames[a.out.kind] : label;
+  const [color, glyph, label] = accountStates[a.status] || accountStates.ready;
+  const tone = a.hideRefusal ? 'muted' : color;
+  const words = !a.hideRefusal && a.status === 'refused' && outNames[a.out?.kind] ? outNames[a.out.kind] : label;
   // The refusal as the service worded it, and when the workers test the account next: it says what to do.
   // Only a worker that waits for the account tests it: with none, the time of the next test is in the past.
   const test = a.out && a.out.retryAt > state.now
     ? `The workers test the account again at ${clock(a.out.retryAt * 1000)}, and at once after a sign-in.`
     : 'No worker waits for it now. A worker that gets this account tests it at once.';
-  const out = a.out ? `<div class="reason">${markdown(a.out.text || '')}<small>${test}</small></div>` : '';
+  const out = a.out && !a.hideRefusal ? `<div class="reason">${markdown(a.out.text || '')}<small>${test}</small></div>` : '';
   const name = esc(a.name);
   // Sign in only while the account is signed out: to change the login of an account, remove it and add one.
   // Each only with a coding tool that has it (has): a tool with no sign-in for the page is signed in from a terminal.
@@ -815,6 +819,23 @@ const kept = (key) => { try { return JSON.parse(localStorage.getItem(key)); } ca
 let shownOf = [].concat(kept('scriptorium-queue') || []);
 const isShown = (p) => !shownOf.length || shownOf.includes(p);
 
+// Remember only the occurrence shown on each card. A new failure can have exactly the same text.
+const cleared = kept('scriptorium-cleared') || {};
+let clearable = {};
+function dismissed(key, at) {
+  if (at == null) return false;
+  if (cleared[key] === at) return true;
+  clearable[key] = at;
+  return false;
+}
+
+// A retry can already be under way on a worker in another project, even after the retry time.
+const waiting = (w) => w.status === 'active' || w.run || w.pending;
+function idleRefusal(out, account, now) {
+  return out.retryAt <= now && (out.own || !all('workers').some(({ item: w }) =>
+    waiting(w) && w.activity === 'signedout' && !w.out?.own && (w.heldOn || w.account) === account));
+}
+
 // The owner's order of the worker and account cards (dragged on the page, kept in the PC's settings, so every device
 // shows it). A card not in it goes after the others: workers in the order of their numbers, accounts in the settings'
 // order. shortcut: a device's older order of its own shows until the first drag saves one; drop it once all have.
@@ -850,6 +871,7 @@ const accountTools = () => {
 };
 
 function render() {
+  clearable = {};
   const s = states[home];
   const questions = all('questions');
   const blocking = questions.filter(({ item }) => item.blocking);
@@ -870,9 +892,13 @@ function render() {
   count('count-workers', workersOf.filter(({ item }) => item.activity === 'running').length, workersOf.some(({ item }) => item.activity === 'down'));
   count('count-questions', blockingOf.length || open.filter(shown).length, blockingOf.length > 0);
   count('count-queue', all('queued').filter(shown).length + stuckOf.length, stuckOf.length > 0);
-  const accounts = pcAccounts();
+  const accounts = accountsInOrder();
+  for (const a of accounts) {
+    a.hideRefusal = a.out && idleRefusal(a.out, a.name, states[a.of].now)
+      && dismissed(`account:${a.name}`, a.out.retryAt);
+  }
   count('count-accounts', accounts.filter((a) => ['ready', 'limit'].includes(a.status) && a.uses.length).length,
-    accounts.some((a) => ['signedout', 'refused'].includes(a.status) && (a.own || a.uses.length)));
+    accounts.some((a) => !a.hideRefusal && ['signedout', 'refused'].includes(a.status) && (a.own || a.uses.length)));
   document.title = (blocking.length ? `(${blocking.length}) ` : '') + 'Scriptorium' + (working ? ` · ${working} working` : '');
 
   // Every tab has the same pick at the same spot: every project, or the ones ticked in its list. Accounts are the
@@ -937,11 +963,14 @@ function render() {
 
   // The accounts are the PC's, each drawn as its own project gives it (pcAccounts).
   const code = $('login-code')?.value || '';
-  const signIn = [home, ...names.filter((p) => p !== home)].find((p) => states[p]?.login) || home;
   // The sign-in in progress is on the server of the project that started it.
-  put($('login-box'), within(signIn, () => tagged(signIn, loginBox(state.login))));
+  const signIn = [home, ...names.filter((p) => p !== home)].find((p) => {
+    const login = states[p]?.login;
+    return login && (login.state !== 'failed' || !dismissed(`login:${p}`, login.at));
+  });
+  put($('login-box'), signIn ? tagged(signIn, loginBox(states[signIn].login)) : '');
   // The tile only where the PC has a coding tool.
-  put($('account-list'), (accountsInOrder().map((a) => within(a.of, () => tagged(a.of, withTool(a.provider, () => accountCard(a))))).join('') || quiet('No accounts in the settings.'))
+  put($('account-list'), (accounts.map((a) => within(a.of, () => tagged(a.of, withTool(a.provider, () => accountCard(a))))).join('') || quiet('No accounts in the settings.'))
     + (accountTools().length ? addTile('account', 'Add an account') : ''));
   if (code && $('login-code')) $('login-code').value = code;
 
@@ -961,6 +990,7 @@ function render() {
     settings = quiet('The settings could not be drawn from this state. Pull down or reload to fetch a new one.');
   }
   put($('settings-body'), settings);
+  $('clear-errors').disabled = !Object.keys(clearable).length;
   // The info is one text for the PC: this address's project gives the common part, every project its own part.
   let text;
   try {
@@ -1470,7 +1500,11 @@ document.addEventListener('click', async (e) => {
   if (!target) return;
   const data = target.dataset;
   const project = projectOf(target);
-  if (data.status) {
+  if (target.id === 'clear-errors') {
+    Object.assign(cleared, clearable);
+    keep('scriptorium-cleared', cleared);
+    draw(false);
+  } else if (data.status) {
     setStatus(project, data.worker, data.status);
   } else if (data.more) {
     const open = !opened.delete(`${project}|${data.more}`);
