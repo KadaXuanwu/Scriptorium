@@ -1387,11 +1387,15 @@ $script:nextGh = 0
 $script:nextLocal = 0
 $script:nextProjects = (Get-Now) + 300
 
-# Restarts the server on new code (restart.ps1). Not while a sign-in waits for the owner, a GitHub write, a worker's
-# setup or a copy's delete runs: the restart would end it.
+# Restarts the server on new code or when it holds too much memory (restart.ps1). Not while a sign-in waits for the
+# owner, a GitHub write, a worker's setup or a copy's delete runs: the restart would end it.
 function Restart-OnChange {
-    if (-not ($script:login -and -not $script:login.process.HasExited) -and $script:writes.Count -eq 0 -and $script:setups.Count -eq 0 -and $script:deletes.Count -eq 0 -and (Test-CodeChanged)) {
-        Write-AppLog 'script changed: restarting on the new code'
+    if (($script:login -and -not $script:login.process.HasExited) -or $script:writes.Count -or $script:setups.Count -or $script:deletes.Count) {
+        return
+    }
+    $why = if (Test-CodeChanged) { 'script changed: restarting on the new code' } elseif ($OnWindows -and (Test-MemoryHigh)) { 'over 1 GB of memory: restarting' }
+    if ($why) {
+        Write-AppLog $why
         $listener.Stop()
         Restart-OnNewCode (Get-TaskName $config.name 'app')
     }

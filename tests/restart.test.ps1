@@ -27,6 +27,10 @@ try {
 
     Set-Content (Join-Path $root 'worker.ps1') '# a pull' -Encoding utf8
     Assert-Equal (Test-CodeChanged) 'True' 'a script of the install'
+
+    if ($env:OS -eq 'Windows_NT') {
+        Assert-Equal "$(Test-MemoryHigh) $(Test-MemoryHigh 1MB)" 'False True' 'the memory of this script: under the limit, and over a lower one'
+    }
 } finally {
     Remove-Item $top -Recurse -Force -ErrorAction SilentlyContinue
 }

@@ -16,6 +16,9 @@ and the page show the mark alone, with no background: `mark-on-light.png` in the
   choices turned into queue changes, and the pushes, checked by `app.test.ps1`), `app/web/` (the page: plain HTML, CSS
   and JS, no build step).
 - **Log:** `.queue/app.log` in the main checkout.
+- **Restarts:** the server starts itself again on new code ([QUEUE.md](QUEUE.md)), and on Windows when it holds more than 1 GB of
+  memory. The page is away for about 10 seconds, and the runs go on. It waits for a sign-in, a GitHub write, a
+  worker's setup and a copy's delete to end first.
 
 ## Shape
 

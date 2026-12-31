@@ -40,6 +40,13 @@ function Test-CodeChanged {
     return (Get-CodeStamp) -ne $script:codeAt
 }
 
+# Whether this script holds more memory than $limit. The page's server needs 0.2 to 0.4 GB; two once grew to 63 and
+# 42 GB in 36 hours, until Windows had no memory left and other programs crashed. What makes it grow is not known.
+# Only for Windows: macOS and Linux count private memory another way.
+function Test-MemoryHigh([long] $limit = 1GB) {
+    return (Get-Process -Id $PID).PrivateMemorySize64 -gt $limit
+}
+
 # Ends the wait of the scripts that watch $file (docs/QUEUE.md, Wakes). A write that fails (two scripts write at
 # once) is no loss: the poll still comes.
 function Send-Wake([string] $file) {
