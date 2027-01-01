@@ -830,4 +830,13 @@ foreach ($bad in @('$', '`', '(', ';', '&', '"', ' ', '|', '%', '<')) {
 }
 Assert-Equal "$(Test-EmailAddress "me@example.com`n") $(Test-EmailAddress 'me@x@example.com') $(Test-EmailAddress '@example.com')" 'False False False' 'a last newline, two @ and no name'
 
+# The page keeps the runs between snapshots: Select-Object would add a type name to them each time, and PowerShell
+# never forgets one, which filled the PC's memory (62 GB).
+$kept = @(1..13 | ForEach-Object { [pscustomobject]@{ ticket = $_ } })
+$names = $kept[-1].PSObject.TypeNames.Count
+$shown = (New-Snapshot @{ now = 10; slug = 'o/r'; runs = $kept }).runs
+Assert-Equal "$($shown.Count) $($shown[0].ticket) $($shown[-1].ticket)" '12 13 2' 'the last 12 runs, the newest first'
+Assert-Equal $kept[-1].PSObject.TypeNames.Count $names 'a snapshot leaves the runs it read as they are'
+Assert-Equal @((New-Snapshot @{ now = 10; slug = 'o/r'; runs = @() }).runs).Count 0 'no runs yet'
+
 Write-Output 'ok'

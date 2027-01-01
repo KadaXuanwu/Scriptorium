@@ -1656,7 +1656,8 @@ function New-Snapshot($data) {
             @{ repo = $_.repo; number = $_.number; title = $_.title; url = $_.url; mergedAt = $_.mergedAt }
         })
     }
-    $snapshot.runs = @($data.runs | Select-Object -Last 12 | ForEach-Object {
+    # Not Select-Object -Last: it adds a type name to these kept objects each time, and PowerShell never forgets one.
+    $snapshot.runs = @(@($data.runs)[-12..-1] | ForEach-Object {
         $title = if ($gh -and $gh.titles) { $gh.titles."$($_.ticket)" } else { $null }
         @{
             ticket = $_.ticket; title = $title; kind = $_.kind; size = $_.size; model = $_.model; duration = $(if ($_.wall) { $_.duration } else { $null }); cost = $_.cost
